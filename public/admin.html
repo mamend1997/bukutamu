@@ -150,7 +150,7 @@
                     <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Rekap Buku Tamu</h2><p class="text-sm text-slate-500 mt-1">Cari, periksa, dan tindak lanjuti kunjungan.</p></div><div class="flex flex-wrap gap-2"><button id="exportButton" class="action-button bg-emerald-700 hover:bg-emerald-800 text-white"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Export Excel</button><button id="printButton" class="action-button bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"><i data-lucide="printer" class="w-4 h-4"></i>Cetak Laporan</button></div></div>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.4fr)_repeat(3,minmax(140px,1fr))_auto] gap-3 items-end">
-                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pencarian</span><span class="relative flex items-center"><i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i><input id="guestSearch" type="search" placeholder="Nama, NIK, instansi" class="field-input pl-11"></span></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pencarian</span><span class="guest-search-wrap relative flex items-center"><i data-lucide="search" class="guest-search-icon w-4 h-4 text-slate-400 pointer-events-none"></i><input id="guestSearch" type="search" placeholder="Nama, NIK, instansi" class="field-input guest-search-input"></span></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Dari tanggal</span><input id="dateFrom" type="date" class="field-input"></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Sampai tanggal</span><input id="dateTo" type="date" class="field-input"></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Bagian tujuan</span><select id="departmentFilter" class="field-input"><option value="">Semua bagian</option></select></label>
@@ -294,6 +294,10 @@
     <div id="printReport" class="hidden"></div>
 
     <style>
+        .guest-search-wrap { width: 100%; height: 40px; }
+        .guest-search-icon { position: absolute; z-index: 2; left: 14px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); }
+        #guestSearch.guest-search-input { height: 40px !important; padding-left: 44px !important; padding-right: 12px !important; }
+        #guestSearch.guest-search-input::-webkit-search-cancel-button { margin-right: -2px; }
         .field-input { width: 100%; height: 40px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0 11px; background: white; font-size: 12px; color: #1e293b; outline: none; transition: border-color .16s, box-shadow .16s; }
         .field-input:focus { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.12); }
         .field-label { display: block; margin-bottom: 7px; color: #475569; font-size: 11px; font-weight: 800; }
