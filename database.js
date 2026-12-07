@@ -1,0 +1,163 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const Database = require('better-sqlite3');
+const bcrypt = require('bcryptjs');
+
+const databasePath = path.resolve(process.env.DB_PATH || './data/bukutamu.db');
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+
+const db = new Database(databasePath);
+db.pragma('journal_mode = WAL');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS admins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    nama_lengkap TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'super_admin',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS departments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama_bagian TEXT NOT NULL UNIQUE,
+    nama_pejabat TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS purposes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama_keperluan TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS guests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nik TEXT NOT NULL,
+    nama_lengkap TEXT NOT NULL,
+    no_hp TEXT NOT NULL,
+    email TEXT,
+    instansi TEXT,
+    kota_instansi TEXT NOT NULL,
+    bagian_tujuan TEXT NOT NULL,
+    keperluan TEXT NOT NULL,
+    foto_base64 TEXT NOT NULL,
+    ttd_base64 TEXT NOT NULL,
+    jenis_tamu TEXT NOT NULL DEFAULT 'Tamu Umum/Dinas',
+    jumlah_orang INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'Berkunjung',
+    waktu_masuk TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    waktu_keluar TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id INTEGER,
+    admin_username TEXT,
+    aksi TEXT NOT NULL,
+    detail TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_admin_username ON audit_logs(admin_username);
+`);
+
+const adminColumns = new Set(db.prepare('PRAGMA table_info(admins)').all().map(({ name }) => name));
+if (!adminColumns.has('role')) {
+  db.exec("ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'super_admin'");
+}
+db.prepare("UPDATE admins SET role = 'super_admin' WHERE role IS NULL OR role = ''").run();
+
+const guestColumns = new Set(db.prepare('PRAGMA table_info(guests)').all().map(({ name }) => name));
+if (!guestColumns.has('jenis_tamu')) {
+  db.exec("ALTER TABLE guests ADD COLUMN jenis_tamu TEXT NOT NULL DEFAULT 'Tamu Umum/Dinas'");
+}
+if (!guestColumns.has('jumlah_orang')) {
+  db.exec('ALTER TABLE guests ADD COLUMN jumlah_orang INTEGER NOT NULL DEFAULT 1');
+}
+
+const departmentColumns = new Set(
+  db.prepare('PRAGMA table_info(departments)').all().map(({ name }) => name)
+);
+if (!departmentColumns.has('nama_pejabat')) {
+  db.exec("ALTER TABLE departments ADD COLUMN nama_pejabat TEXT NOT NULL DEFAULT ''");
+}
+
+const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admins').get().count;
+if (adminCount === 0) {
+  db.prepare(`
+    INSERT INTO admins (username, password_hash, nama_lengkap, role)
+    VALUES (?, ?, ?, ?)
+  `).run('admin', bcrypt.hashSync('admin123', 10), 'Administrator', 'super_admin');
+} else {
+  db.prepare("UPDATE admins SET role = 'super_admin' WHERE username = 'admin'").run();
+}
+
+const departments = [
+  'Kepala Sekolah',
+  'Tata Usaha (TU)',
+  'Wakasek Kurikulum',
+  'Wakasek Kesiswaan',
+  'Wakasek Humas',
+  'Wakasek Sarpras',
+  'Bimbingan Konseling (BK)'
+];
+const migrateDepartmentName = db.prepare(`
+  UPDATE departments SET nama_bagian = ?
+  WHERE nama_bagian = ?
+    AND NOT EXISTS (SELECT 1 FROM departments WHERE nama_bagian = ?)
+`);
+migrateDepartmentName.run('Tata Usaha (TU)', 'Tata Usaha', 'Tata Usaha (TU)');
+migrateDepartmentName.run('Bimbingan Konseling (BK)', 'BK', 'Bimbingan Konseling (BK)');
+const insertDepartment = db.prepare(
+  'INSERT OR IGNORE INTO departments (nama_bagian) VALUES (?)'
+);
+const seedDepartments = db.transaction(() => {
+  for (const department of departments) insertDepartment.run(department);
+});
+seedDepartments();
+
+const purposes = [
+  'Koordinasi/Konsultasi',
+  'Rapat',
+  'Menyerahkan Surat/Berkas',
+  'Legalisir',
+  'Audiensi',
+  'Pengambilan Dokumen',
+  'Permohonan Izin',
+  'Sosialisasi',
+  'Pembinaan',
+  'Monitoring/Evaluasi',
+  'Pelaporan',
+  'Pengaduan',
+  'Kunjungan Kerja',
+  'Tanda Tangan Dokumen',
+  'Verifikasi Data',
+  'Permohonan Rekomendasi',
+  'Asistensi',
+  'Pendataan',
+  'Kerjasama/MoU',
+  'Undangan/Acara Resmi'
+];
+const insertPurpose = db.prepare(
+  'INSERT OR IGNORE INTO purposes (nama_keperluan) VALUES (?)'
+);
+const seedPurposes = db.transaction(() => {
+  for (const purpose of purposes) insertPurpose.run(purpose);
+});
+seedPurposes();
+
+const insertSetting = db.prepare(
+  'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
+);
+insertSetting.run('nama_instansi', 'SMKN 1 Ciamis');
+insertSetting.run('subjudul_sambutan', 'Silahkan untuk mengisi buku tamu terlebih dahulu');
+
+module.exports = db;

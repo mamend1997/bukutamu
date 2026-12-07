@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buku Tamu Digital - SMKN 1 Ciamis</title>
+    <script src="/favicon.js" defer></script>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at top left, #fff7ed 0%, #ffedd5 45%, #f8fafc 100%);
+        }
+
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Smooth Zoom-In Animation System untuk Semua Tombol & Interaktif */
+        .btn-zoom {
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        background 0.3s ease,
+                        border-color 0.3s ease;
+            will-change: transform, box-shadow;
+        }
+
+        .btn-zoom:hover {
+            transform: scale(1.035);
+            box-shadow: 0 12px 26px -6px rgba(249, 115, 22, 0.38);
+        }
+
+        .btn-zoom:active {
+            transform: scale(0.965);
+            transition-duration: 0.12s;
+        }
+
+        /* Zoom lebih ekspresif untuk tombol utama & floating button */
+        .btn-zoom-lg {
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform, box-shadow;
+        }
+
+        .btn-zoom-lg:hover {
+            transform: scale(1.05);
+            box-shadow: 0 16px 32px -6px rgba(234, 88, 12, 0.45);
+        }
+
+        .btn-zoom-lg:active {
+            transform: scale(0.95);
+            transition-duration: 0.12s;
+        }
+
+        /* Animasi Modal & Toast Zoom-In */
+        @keyframes modalZoomIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.88) translateY(10px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .animate-zoom-in {
+            animation: modalZoomIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes signatureModalOut {
+            from { opacity: 1; transform: scale(1) translateY(0); }
+            to { opacity: 0; transform: scale(0.94) translateY(8px); }
+        }
+
+        .signature-modal-closing .signature-modal-card {
+            animation: signatureModalOut 0.18s ease forwards;
+        }
+
+        .signature-action {
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+        }
+
+        .signature-action:hover { transform: scale(1.03); }
+        .signature-action:active { transform: scale(0.97); }
+
+        /* Pola Geometris Halus Header */
+        .header-pattern {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 1.5px),
+                              radial-gradient(rgba(255, 255, 255, 0.1) 1.5px, transparent 1.5px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+
+        /* Custom Scrollbar Modern */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fff7ed;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fdba74;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f97316;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-6 md:p-8 text-slate-700 antialiased selection:bg-orange-200 selection:text-orange-900">
+
+    <!-- Toast Notification Modern (Pojok Kanan Atas) -->
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none max-w-sm w-full"></div>
+
+    <!-- Container Utama -->
+    <main class="w-full max-w-[1400px] bg-white/95 backdrop-blur-md rounded-3xl shadow-[0_20px_60px_-15px_rgba(234,88,12,0.16)] overflow-hidden border border-orange-100/80 relative">
+        
+        <!-- Header Banner Modern Nuansa Oranye -->
+        <header class="relative bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 px-6 py-8 md:py-10 md:px-12 text-white overflow-hidden">
+            <!-- Overlay Pola Geometris & Dekorasi Cahaya -->
+            <div class="absolute inset-0 header-pattern opacity-80 pointer-events-none"></div>
+            <div class="absolute -top-24 -right-24 w-72 h-72 bg-amber-300/25 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-orange-800/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-9">
+                <!-- Emblem / Logo Sekolah SMKN 1 Ciamis dengan Glassmorphism -->
+                <div class="shrink-0 flex items-center justify-center">
+                    <img id="schoolLogoImage" alt="Logo sekolah" class="hidden w-14 h-16 sm:w-16 sm:h-20 md:w-20 md:h-24 object-contain drop-shadow-md">
+                    <svg id="defaultSchoolLogo" class="w-14 h-16 sm:w-16 sm:h-20 md:w-20 md:h-24 drop-shadow-md" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Perisai Luar -->
+                        <path d="M60 6L110 22V68C110 101.5 88.5 124.5 60 134C31.5 124.5 10 101.5 10 68V22L60 6Z" fill="#fff7ed" stroke="#9a3412" stroke-width="2.5"/>
+                        <!-- Perisai Dalam -->
+                        <path d="M60 12L103 26V67C103 96.5 84.5 117 60 126C35.5 117 17 96.5 17 67V26L60 12Z" fill="#fb923c" stroke="#ea580c" stroke-width="1.5"/>
+                        <!-- Lingkaran Gear / Roda Gigi -->
+                        <circle cx="60" cy="56" r="24" fill="#ffedd5" stroke="#9a3412" stroke-width="2.5" stroke-dasharray="5 3"/>
+                        <circle cx="60" cy="56" r="17" fill="#ffffff" stroke="#ea580c" stroke-width="1.5"/>
+                        <!-- Buku Terbuka -->
+                        <path d="M44 62C49 59 55 60 60 63C65 60 71 59 76 62V70C71 67 65 68 60 71C55 68 49 67 44 70V62Z" fill="#fff7ed" stroke="#7c2d12" stroke-width="1.5"/>
+                        <!-- Obor & Api -->
+                        <rect x="57.5" y="47" width="5" height="14" rx="1" fill="#d97706" stroke="#78350f" stroke-width="1"/>
+                        <path d="M60 32C60 32 67 39 65 45C63.5 48.5 56.5 48.5 55 45C53 39 60 32 60 32Z" fill="#dc2626"/>
+                        <path d="M60 36C60 36 63.5 40.5 62.5 44C61.5 46 58.5 46 57.5 44C56.5 40.5 60 36 60 36Z" fill="#facc15"/>
+                        <!-- Pita Tulisan SMKN 1 CIAMIS -->
+                        <path d="M22 82H98L93 95H27L22 82Z" fill="#ffffff" stroke="#7c2d12" stroke-width="1.5"/>
+                        <text x="60" y="90.5" text-anchor="middle" fill="#c2410c" font-size="8.5" font-weight="800" font-family="sans-serif">SMKN 1</text>
+                        <text x="60" y="106" text-anchor="middle" fill="#431407" font-size="10.5" font-weight="900" font-family="sans-serif" letter-spacing="0.5">CIAMIS</text>
+                        <!-- Pita Bawah -->
+                        <path d="M32 111Q60 120 88 111" stroke="#7c2d12" stroke-width="1.5" fill="none"/>
+                    </svg>
+                </div>
+
+                <!-- Teks Judul & Subjudul -->
+                <div class="text-center md:text-left">
+                    <h1 id="schoolName" class="text-2xl sm:text-3xl md:text-[36px] font-extrabold tracking-tight leading-tight drop-shadow-xs">
+                        Selamat Datang di SMKN 1 Ciamis
+                    </h1>
+                    <p id="welcomeSubtitle" class="text-base sm:text-lg md:text-[18px] font-medium text-orange-50 mt-1.5">
+                        Silahkan untuk mengisi buku tamu terlebih dahulu
+                    </p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Form Area -->
+        <form id="guestbookForm" class="p-6 sm:p-8 md:px-11 md:py-10" novalidate>
+            
+            <!-- Grid 4 Kolom Responsif -->
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 lg:gap-7">
+                
+                <!-- KOLOM 1: Identitas Pribadi -->
+                <div class="flex flex-col space-y-5 bg-orange-50/40 p-5 rounded-2xl border border-orange-100/80">
+                    <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-orange-600 pb-1 border-b border-orange-200/60">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>Data Identitas</span>
+                    </div>
+
+                    <!-- NIK -->
+                    <div>
+                        <label for="nik" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            NIK <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="nik" name="nik" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="16 digit NIK">
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="id-card" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- NAMA LENGKAP -->
+                    <div>
+                        <label for="nama" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            NAMA LENGKAP <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="nama" name="nama" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="Masukkan nama lengkap">
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="user" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- NOMOR HANDPHONE -->
+                    <div>
+                        <label for="telepon" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            NOMOR HANDPHONE <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="tel" id="telepon" name="telepon" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="08xxxxxxxxxx">
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="phone" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- EMAIL (Opsional) -->
+                    <div>
+                        <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            EMAIL
+                        </label>
+                        <div class="relative group">
+                            <input type="email" id="email" name="email"
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="nama@email.com (opsional)">
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="mail" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KOLOM 2: Instansi & Tujuan Kunjungan -->
+                <div class="flex flex-col space-y-5 bg-orange-50/40 p-5 rounded-2xl border border-orange-100/80">
+                    <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-orange-600 pb-1 border-b border-orange-200/60">
+                        <i data-lucide="building-2" class="w-4 h-4"></i>
+                        <span>Detail Kunjungan</span>
+                    </div>
+
+                    <!-- INSTANSI (Opsional) -->
+                    <div>
+                        <label for="instansi" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            INSTANSI
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="instansi" name="instansi"
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="Asal sekolah / perusahaan">
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="building" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KABUPATEN/KOTA INSTANSI -->
+                    <div>
+                        <label for="kota" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            KABUPATEN/KOTA INSTANSI <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="kota" name="kota" list="cityOptions" autocomplete="off" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="Cari kabupaten atau kota">
+                            <datalist id="cityOptions"></datalist>
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="map-pin" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- JENIS TAMU -->
+                    <div>
+                        <label for="jenisTamu" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            JENIS TAMU <span class="text-orange-600">*</span>
+                        </label>
+                        <select id="jenisTamu" name="jenisTamu" required
+                            class="w-full h-11 px-4 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200">
+                            <option value="Tamu Umum/Dinas">Tamu Umum/Dinas</option>
+                            <option value="Orang Tua/Wali Siswa">Orang Tua/Wali Siswa</option>
+                            <option value="Alumni">Alumni</option>
+                            <option value="Kurir/Pengantar Barang/Dokumen">Kurir/Pengantar Barang/Dokumen</option>
+                            <option value="Tamu Undangan/Acara">Tamu Undangan/Acara</option>
+                        </select>
+                    </div>
+
+                    <!-- JUMLAH ROMBONGAN -->
+                    <div>
+                        <label for="jumlahOrang" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            JUMLAH ORANG <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="grid grid-cols-[44px_1fr_44px] h-11 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                            <button type="button" id="minusJumlah" class="btn-zoom bg-orange-50 text-orange-700 font-extrabold" aria-label="Kurangi jumlah orang">-</button>
+                            <input type="number" id="jumlahOrang" name="jumlahOrang" min="1" value="1" required
+                                class="h-full min-w-0 text-center text-sm font-bold text-slate-800 border-x border-slate-200 outline-none focus:ring-2 focus:ring-inset focus:ring-orange-500">
+                            <button type="button" id="plusJumlah" class="btn-zoom bg-orange-50 text-orange-700 font-extrabold" aria-label="Tambah jumlah orang">+</button>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN YANG DITUJU -->
+                    <div>
+                        <label for="bagian" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            BAGIAN YANG DITUJU <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="bagian" name="bagian" list="departmentOptions" autocomplete="off" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="Cari nama pejabat atau bagian">
+                            <datalist id="departmentOptions"></datalist>
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="briefcase" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KEPERLUAN -->
+                    <div>
+                        <label for="keperluan" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                            KEPERLUAN <span class="text-orange-600">*</span>
+                        </label>
+                        <div class="relative group">
+                            <input type="text" id="keperluan" name="keperluan" list="purposeOptions" autocomplete="off" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                placeholder="Tujuan kunjungan Anda">
+                            <datalist id="purposeOptions"></datalist>
+                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KOLOM 3: FOTO DIRI -->
+                <div class="flex flex-col bg-orange-50/40 p-5 rounded-2xl border border-orange-100/80">
+                    <div class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-orange-600 pb-1 border-b border-orange-200/60 mb-4">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="camera" class="w-4 h-4"></i>
+                            <span>FOTO DIRI <span class="text-orange-600">*</span></span>
+                        </span>
+                        <span id="cameraStatusTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Wajib</span>
+                    </div>
+                    
+                    <!-- Kotak Area Kamera / Pratinjau -->
+                    <div id="cameraBox" role="button" tabindex="0" aria-label="Buka kamera untuk mengambil foto" class="relative w-full flex-1 min-h-[245px] border-2 border-dashed border-orange-300/80 rounded-2xl bg-white flex flex-col items-center justify-center p-5 overflow-hidden transition-all shadow-2xs cursor-pointer">
+                        
+                        <!-- State 1: Placeholder Awal -->
+                        <div id="cameraPlaceholder" class="flex flex-col items-center justify-center w-full text-center">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30 mb-4">
+                                <i data-lucide="camera" class="w-8 h-8"></i>
+                            </div>
+                            <div class="w-full bg-orange-50 border border-orange-100 text-orange-800 text-[13px] font-medium py-3.5 px-4 rounded-xl leading-relaxed">
+                                Tekan tombol dibawah untuk mengambil foto.
+                            </div>
+                        </div>
+
+                        <!-- State 2: Live Video Webcam -->
+                        <video id="webcamVideo" autoplay playsinline class="hidden absolute inset-0 w-full h-full object-cover scale-x-[-1]"></video>
+
+                        <!-- State 3: Hasil Foto (Canvas/Img) -->
+                        <img id="photoPreview" alt="Hasil Foto Tamu" class="hidden absolute inset-0 w-full h-full object-cover" />
+                        
+                        <!-- Badge Status Foto Berhasil -->
+                        <div id="photoBadge" class="hidden absolute top-3 right-3 bg-emerald-500 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 animate-zoom-in">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                            <span>Tersimpan</span>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Kamera dengan Smooth Zoom-In -->
+                    <button type="button" id="btnCameraAction"
+                        class="btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm rounded-xl shadow-md shadow-orange-500/25 flex items-center justify-center gap-2 cursor-pointer">
+                        <i id="btnCameraIcon" data-lucide="camera" class="w-4 h-4"></i>
+                        <span id="btnCameraText">Mulai Kamera</span>
+                    </button>
+                </div>
+
+                <!-- KOLOM 4: TANDA TANGAN -->
+                <div class="flex flex-col bg-orange-50/40 p-5 rounded-2xl border border-orange-100/80">
+                    <div class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-orange-600 pb-1 border-b border-orange-200/60 mb-4">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                            <span>TANDA TANGAN <span class="text-orange-600">*</span></span>
+                        </span>
+                        <span id="signatureStatusTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Wajib</span>
+                    </div>
+                    
+                    <!-- Kotak Area Tanda Tangan -->
+                    <div id="signatureBox" role="button" tabindex="0" aria-label="Buka kanvas tanda tangan" class="relative w-full flex-1 min-h-[245px] border-2 border-dashed border-orange-300/80 rounded-2xl bg-white flex flex-col items-center justify-center p-5 overflow-hidden transition-all shadow-2xs cursor-pointer">
+                        
+                        <!-- State 1: Placeholder Awal -->
+                        <div id="signaturePlaceholder" class="flex flex-col items-center justify-center w-full text-center">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/30 mb-4">
+                                <i data-lucide="pen-tool" class="w-7 h-7"></i>
+                            </div>
+                            <div class="w-full bg-orange-50 border border-orange-100 text-orange-800 text-[13px] font-medium py-3.5 px-4 rounded-xl leading-relaxed">
+                                Tekan tombol dibawah untuk menandatangani.
+                            </div>
+                        </div>
+
+                        <img id="signaturePreview" alt="Pratinjau tanda tangan" class="hidden absolute inset-0 w-full h-full object-contain p-5 pointer-events-none">
+                    </div>
+
+                    <!-- Tombol Aksi Tanda Tangan dengan Smooth Zoom-In -->
+                    <button type="button" id="btnSignatureAction"
+                        class="btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm rounded-xl shadow-md shadow-orange-500/25 flex items-center justify-center gap-2 cursor-pointer">
+                        <i id="btnSignatureIcon" data-lucide="pen-line" class="w-4 h-4"></i>
+                        <span id="btnSignatureText">Gambar Tanda Tangan</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Baris Bawah: Catatan & Tombol Simpan -->
+            <div class="mt-8 pt-6 border-t border-slate-100 flex flex-col gap-5">
+                <div class="flex items-center gap-2.5 text-[13px] italic text-slate-600 bg-orange-50/70 px-4 py-3 rounded-xl border border-orange-100">
+                    <i data-lucide="info" class="w-4 h-4 text-orange-500 shrink-0 not-italic"></i>
+                    <p><span class="font-bold text-slate-800 not-italic">CATATAN :</span> Semua kolom yang bertanda <span class="text-orange-600 font-extrabold not-italic">*</span> wajib diisi.</p>
+                </div>
+
+                <!-- Tombol Simpan Full Width dengan Smooth Zoom-In -->
+                <button type="submit" id="btnSubmit"
+                    class="btn-zoom w-full h-13 py-3.5 bg-gradient-to-r from-orange-400 via-amber-500 to-orange-500 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2.5 cursor-pointer tracking-wide">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    <span>Simpan</span>
+                </button>
+            </div>
+
+        </form>
+    </main>
+
+    <div id="signatureModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs p-4 flex items-center justify-center">
+        <section class="signature-modal-card animate-zoom-in w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <header class="px-5 sm:px-7 py-5 border-b border-slate-100">
+                <h2 class="text-xl font-extrabold text-slate-800">Tanda Tangan</h2>
+                <p class="text-xs text-slate-500 mt-1">Gambar tanda tangan pada area di bawah.</p>
+            </header>
+            <div class="p-4 sm:p-7">
+                <div class="relative h-64 sm:h-72 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-inner">
+                    <canvas id="signatureCanvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none no-select"></canvas>
+                    <div class="absolute left-5 right-5 bottom-8 border-b border-dashed border-slate-300 pointer-events-none"></div>
+                    <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-400 pointer-events-none whitespace-nowrap">Tanda tangan di atas garis</span>
+                </div>
+                <p id="signatureValidation" role="alert" class="hidden mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"></p>
+                <div class="grid grid-cols-3 gap-2 sm:gap-3 mt-5">
+                    <button id="clearSignatureButton" type="button" class="signature-action rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold text-xs sm:text-sm py-3 px-2">Hapus</button>
+                    <button id="saveSignatureButton" type="button" class="signature-action rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs sm:text-sm py-3 px-2">Simpan</button>
+                    <button id="cancelSignatureButton" type="button" class="signature-action rounded-xl bg-red-500 hover:bg-red-600 text-white font-extrabold text-xs sm:text-sm py-3 px-2">Batal</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal Notifikasi / Konfirmasi Berhasil (Zoom-In Modal) -->
+    <div id="notificationModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-orange-100 animate-zoom-in">
+            <div id="modalIconContainer" class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-4">
+                <!-- Ikon dinamis -->
+            </div>
+            <h3 id="modalTitle" class="text-xl font-extrabold text-center text-slate-800 mb-2">Judul Modal</h3>
+            <div id="modalBody" class="text-sm text-slate-600 text-center space-y-2 mb-6">
+                <!-- Isi pesan dinamis -->
+            </div>
+            <button type="button" id="btnCloseModal"
+                class="btn-zoom w-full py-3 px-5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm rounded-xl shadow-md shadow-orange-500/25 cursor-pointer">
+                Tutup
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript Interaktif -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Inisialisasi Lucide Icons
+            lucide.createIcons();
+
+            // ==========================================
+            // 1. STATE APLIKASI
+            // ==========================================
+            let cameraState = 'idle'; // 'idle' | 'streaming' | 'captured'
+            let mediaStream = null;
+            let capturedPhotoData = null;
+            let schoolName = 'SMKN 1 Ciamis';
+
+            let hasSigned = false;
+            let isDrawing = false;
+            let signatureCanvasHasInk = false;
+            let savedSignatureData = null;
+            let signatureModalCloseTimer = null;
+
+            // ==========================================
+            // 2. REFERENSI ELEMEN DOM
+            // ==========================================
+            const form = document.getElementById('guestbookForm');
+            const btnSubmit = document.getElementById('btnSubmit');
+            const toastContainer = document.getElementById('toastContainer');
+
+            const requiredInputs = Array.from(form.querySelectorAll('[required]'));
+
+            // Elemen Kamera
+            const cameraBox = document.getElementById('cameraBox');
+            const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+            const webcamVideo = document.getElementById('webcamVideo');
+            const photoPreview = document.getElementById('photoPreview');
+            const photoBadge = document.getElementById('photoBadge');
+            const btnCameraAction = document.getElementById('btnCameraAction');
+            const btnCameraText = document.getElementById('btnCameraText');
+            const cameraStatusTag = document.getElementById('cameraStatusTag');
+
+            // Elemen Tanda Tangan
+            const signatureBox = document.getElementById('signatureBox');
+            const signaturePlaceholder = document.getElementById('signaturePlaceholder');
+            const signaturePreview = document.getElementById('signaturePreview');
+            const signatureModal = document.getElementById('signatureModal');
+            const signatureValidation = document.getElementById('signatureValidation');
+            const signatureCanvas = document.getElementById('signatureCanvas');
+            const btnSignatureAction = document.getElementById('btnSignatureAction');
+            const btnSignatureText = document.getElementById('btnSignatureText');
+            const clearSignatureButton = document.getElementById('clearSignatureButton');
+            const saveSignatureButton = document.getElementById('saveSignatureButton');
+            const cancelSignatureButton = document.getElementById('cancelSignatureButton');
+            const signatureStatusTag = document.getElementById('signatureStatusTag');
+            const ctx = signatureCanvas.getContext('2d');
+
+            // Elemen Modal & Floating Button
+            const notificationModal = document.getElementById('notificationModal');
+            const modalIconContainer = document.getElementById('modalIconContainer');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+            const btnCloseModal = document.getElementById('btnCloseModal');
+
+            // ==========================================
+            // 3. SISTEM TOAST MODERN (ZOOM-IN)
+            // ==========================================
+            function showToast(message, type = 'warning') {
+                const toast = document.createElement('div');
+                const isError = type === 'warning';
+                toast.className = `pointer-events-auto animate-zoom-in flex items-start gap-3 p-4 rounded-2xl shadow-xl border backdrop-blur-md ${
+                    isError 
+                    ? 'bg-white/95 border-orange-300 text-slate-800' 
+                    : 'bg-emerald-600 border-emerald-500 text-white'
+                }`;
+
+                toast.innerHTML = `
+                    <div class="p-1.5 rounded-xl shrink-0 ${isError ? 'bg-orange-100 text-orange-600' : 'bg-white/20 text-white'}">
+                        <i data-lucide="${isError ? 'alert-circle' : 'check-circle-2'}" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-xs leading-relaxed flex-1">
+                        <p class="font-bold text-sm mb-0.5">${isError ? 'Perhatian' : 'Berhasil'}</p>
+                        <p class="${isError ? 'text-slate-600' : 'text-emerald-50'}">${message}</p>
+                    </div>
+                `;
+
+                toastContainer.appendChild(toast);
+                lucide.createIcons({ nodes: [toast] });
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'scale(0.92)';
+                    toast.style.transition = 'all 0.25s ease';
+                    setTimeout(() => toast.remove(), 260);
+                }, 3800);
+            }
+
+            function isRequiredFieldValid(input) {
+                return input.value.trim() !== '' && input.checkValidity();
+            }
+
+            function updateRequiredFieldHighlight(input) {
+                const invalid = !isRequiredFieldValid(input);
+                input.classList.toggle('border-red-400', invalid);
+                input.classList.toggle('ring-4', invalid);
+                input.classList.toggle('ring-red-100', invalid);
+                return !invalid;
+            }
+
+            function validateRequiredFields() {
+                let firstInvalid = null;
+                for (const input of requiredInputs) {
+                    if (!updateRequiredFieldHighlight(input) && !firstInvalid) firstInvalid = input;
+                }
+
+                if (!firstInvalid) return true;
+
+                showToast('Lengkapi terlebih dahulu seluruh data wajib (*) sebelum mengambil foto atau tanda tangan.', 'warning');
+                firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstInvalid.focus({ preventScroll: true });
+                return false;
+            }
+
+            // ==========================================
+            // 4. FITUR KAMERA / FOTO DIRI
+            // ==========================================
+            async function startCamera() {
+                if (!validateRequiredFields()) return;
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, 
+                        audio: false 
+                    });
+                    webcamVideo.srcObject = mediaStream;
+                    cameraPlaceholder.classList.add('hidden');
+                    photoPreview.classList.add('hidden');
+                    photoBadge.classList.add('hidden');
+                    webcamVideo.classList.remove('hidden');
+                    cameraBox.classList.remove('border-dashed', 'border-orange-300/80');
+                    cameraBox.classList.add('border-solid', 'border-orange-500');
+
+                    cameraState = 'streaming';
+                    btnCameraText.textContent = 'Ambil Foto Sekarang';
+                    btnCameraAction.className = 'btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center gap-2 cursor-pointer';
+                } catch (err) {
+                    // Fallback simulasi foto apabila webcam tidak diizinkan/tersedia
+                    simulatePhotoCapture();
+                }
+            }
+
+            function capturePhoto() {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = webcamVideo.videoWidth || 640;
+                tempCanvas.height = webcamVideo.videoHeight || 480;
+                const tempCtx = tempCanvas.getContext('2d');
+
+                tempCtx.translate(tempCanvas.width, 0);
+                tempCtx.scale(-1, 1);
+                tempCtx.drawImage(webcamVideo, 0, 0, tempCanvas.width, tempCanvas.height);
+
+                capturedPhotoData = tempCanvas.toDataURL('image/jpeg', 0.85);
+                stopMediaStream();
+
+                applyCapturedPhotoUI();
+            }
+
+            function simulatePhotoCapture() {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = 480;
+                tempCanvas.height = 360;
+                const tCtx = tempCanvas.getContext('2d');
+
+                const grad = tCtx.createLinearGradient(0, 0, 480, 360);
+                grad.addColorStop(0, '#ffedd5');
+                grad.addColorStop(1, '#fed7aa');
+                tCtx.fillStyle = grad;
+                tCtx.fillRect(0, 0, 480, 360);
+
+                // Avatar Siluet Modern Nuansa Oranye
+                tCtx.fillStyle = '#ea580c';
+                tCtx.beginPath();
+                tCtx.arc(240, 135, 50, 0, Math.PI * 2);
+                tCtx.fill();
+
+                tCtx.beginPath();
+                tCtx.arc(240, 295, 92, Math.PI, 0);
+                tCtx.fill();
+
+                tCtx.fillStyle = '#9a3412';
+                tCtx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+                tCtx.textAlign = 'center';
+                tCtx.fillText('FOTO TAMU TERVERIFIKASI (MODE SIMULASI)', 240, 336);
+
+                capturedPhotoData = tempCanvas.toDataURL('image/png');
+                applyCapturedPhotoUI();
+                showToast('Kamera perangkat tidak terdeteksi, menggunakan mode simulasi foto tamu.', 'success');
+            }
+
+            function applyCapturedPhotoUI() {
+                cameraPlaceholder.classList.add('hidden');
+                webcamVideo.classList.add('hidden');
+                photoPreview.src = capturedPhotoData;
+                photoPreview.classList.remove('hidden');
+                photoBadge.classList.remove('hidden');
+                cameraBox.classList.remove('border-red-400', 'border-dashed');
+                cameraBox.classList.add('border-solid', 'border-emerald-400');
+
+                cameraStatusTag.textContent = 'Selesai';
+                cameraStatusTag.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+
+                cameraState = 'captured';
+                btnCameraText.textContent = 'Ambil Ulang Foto';
+                btnCameraAction.className = 'btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm rounded-xl shadow-md shadow-orange-500/25 flex items-center justify-center gap-2 cursor-pointer';
+                updateSubmitButtonState();
+            }
+
+            function stopMediaStream() {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                    mediaStream = null;
+                }
+            }
+
+            function handleCameraTrigger() {
+                if (!validateRequiredFields()) return;
+                if (cameraState === 'idle' || cameraState === 'captured') {
+                    startCamera();
+                } else if (cameraState === 'streaming') {
+                    capturePhoto();
+                }
+            }
+
+            btnCameraAction.addEventListener('click', handleCameraTrigger);
+            cameraBox.addEventListener('click', handleCameraTrigger);
+            cameraBox.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                handleCameraTrigger();
+            });
+
+            // ==========================================
+            // 5. FITUR CANVAS TANDA TANGAN (MOUSE & TOUCH)
+            // ==========================================
+            function configureSignatureCanvas(imageData = null) {
+                const rect = signatureCanvas.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+
+                const pixelRatio = window.devicePixelRatio || 1;
+                signatureCanvas.width = Math.round(rect.width * pixelRatio);
+                signatureCanvas.height = Math.round(rect.height * pixelRatio);
+                ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, rect.width, rect.height);
+                ctx.lineWidth = 2.8;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#1e293b';
+
+                if (imageData) {
+                    const image = new Image();
+                    image.onload = () => ctx.drawImage(image, 0, 0, rect.width, rect.height);
+                    image.src = imageData;
+                }
+            }
+
+            function renderSavedSignature() {
+                if (savedSignatureData) {
+                    signaturePreview.src = savedSignatureData;
+                    signaturePreview.classList.remove('hidden');
+                    signaturePlaceholder.classList.add('hidden');
+                    signatureBox.classList.remove('border-dashed', 'border-red-400');
+                    signatureBox.classList.add('border-solid', 'border-emerald-400');
+                    signatureStatusTag.textContent = 'Selesai';
+                    signatureStatusTag.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                    btnSignatureText.textContent = 'Ubah Tanda Tangan';
+                } else {
+                    signaturePreview.removeAttribute('src');
+                    signaturePreview.classList.add('hidden');
+                    signaturePlaceholder.classList.remove('hidden');
+                    signatureBox.classList.remove('border-solid', 'border-emerald-400');
+                    signatureBox.classList.add('border-dashed', 'border-orange-300/80');
+                    signatureStatusTag.textContent = 'Wajib';
+                    signatureStatusTag.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700';
+                    btnSignatureText.textContent = 'Gambar Tanda Tangan';
+                }
+                updateSubmitButtonState();
+            }
+
+            function openSignatureModal() {
+                if (!validateRequiredFields()) return;
+                window.clearTimeout(signatureModalCloseTimer);
+                signatureModal.classList.remove('signature-modal-closing');
+                signatureValidation.textContent = '';
+                signatureValidation.classList.add('hidden');
+                signatureCanvasHasInk = Boolean(savedSignatureData);
+                isDrawing = false;
+                signatureModal.classList.remove('hidden');
+                requestAnimationFrame(() => configureSignatureCanvas(savedSignatureData));
+            }
+
+            function closeSignatureModal() {
+                signatureModal.classList.add('signature-modal-closing');
+                signatureModalCloseTimer = window.setTimeout(() => {
+                    signatureModal.classList.add('hidden');
+                    signatureModal.classList.remove('signature-modal-closing');
+                }, 180);
+            }
+
+            function getPointerPos(event) {
+                const rect = signatureCanvas.getBoundingClientRect();
+                return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+            }
+
+            function startDrawing(event) {
+                if (event.button !== undefined && event.button !== 0) return;
+                event.preventDefault();
+                signatureCanvas.setPointerCapture(event.pointerId);
+                isDrawing = true;
+                signatureCanvasHasInk = true;
+                signatureValidation.classList.add('hidden');
+                const point = getPointerPos(event);
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(point.x, point.y);
+            }
+
+            function draw(event) {
+                if (!isDrawing) return;
+                event.preventDefault();
+                const point = getPointerPos(event);
+                ctx.lineTo(point.x, point.y);
+                ctx.stroke();
+            }
+
+            function stopDrawing() {
+                if (!isDrawing) return;
+                isDrawing = false;
+                ctx.closePath();
+            }
+
+            function clearSignatureCanvas() {
+                configureSignatureCanvas();
+                signatureCanvasHasInk = false;
+                isDrawing = false;
+                signatureValidation.textContent = '';
+                signatureValidation.classList.add('hidden');
+            }
+
+            function saveSignature() {
+                if (!signatureCanvasHasInk) {
+                    signatureValidation.textContent = 'Gambar tanda tangan sebelum menyimpan.';
+                    signatureValidation.classList.remove('hidden');
+                    return;
+                }
+                savedSignatureData = signatureCanvas.toDataURL('image/jpeg', 0.78);
+                hasSigned = true;
+                signatureBox.classList.remove('border-red-400');
+                renderSavedSignature();
+                closeSignatureModal();
+            }
+
+            function handleSignatureCardKeydown(event) {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                openSignatureModal();
+            }
+
+            signatureBox.addEventListener('click', openSignatureModal);
+            signatureBox.addEventListener('keydown', handleSignatureCardKeydown);
+            btnSignatureAction.addEventListener('click', openSignatureModal);
+            clearSignatureButton.addEventListener('click', clearSignatureCanvas);
+            saveSignatureButton.addEventListener('click', saveSignature);
+            cancelSignatureButton.addEventListener('click', closeSignatureModal);
+            signatureCanvas.addEventListener('pointerdown', startDrawing);
+            signatureCanvas.addEventListener('pointermove', draw);
+            signatureCanvas.addEventListener('pointerup', stopDrawing);
+            signatureCanvas.addEventListener('pointercancel', stopDrawing);
+            signatureCanvas.addEventListener('lostpointercapture', stopDrawing);
+
+            window.addEventListener('resize', () => {
+                if (!signatureModal.classList.contains('hidden')) {
+                    const currentImage = signatureCanvasHasInk ? signatureCanvas.toDataURL('image/png') : null;
+                    configureSignatureCanvas(currentImage);
+                }
+            });
+
+            // ==========================================
+            // 6. VALIDASI REALTIME & TOMBOL SIMPAN
+            // ==========================================
+            function checkFormValidity() {
+                const allTextFilled = requiredInputs.every(isRequiredFieldValid);
+                const hasPhoto = Boolean(capturedPhotoData);
+                return allTextFilled && hasPhoto && hasSigned;
+            }
+
+            function updateSubmitButtonState() {
+                if (checkFormValidity()) {
+                    btnSubmit.classList.remove('from-orange-400', 'via-amber-500', 'to-orange-500');
+                    btnSubmit.classList.add('from-orange-600', 'via-orange-500', 'to-amber-500', 'shadow-orange-500/40');
+                } else {
+                    btnSubmit.classList.add('from-orange-400', 'via-amber-500', 'to-orange-500');
+                    btnSubmit.classList.remove('from-orange-600', 'via-orange-500', 'to-amber-500', 'shadow-orange-500/40');
+                }
+            }
+
+            requiredInputs.forEach(input => {
+                const validateField = () => {
+                    updateRequiredFieldHighlight(input);
+                    updateSubmitButtonState();
+                };
+                input.addEventListener('input', validateField);
+                input.addEventListener('change', validateField);
+            });
+
+            document.getElementById('nik').addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+                updateRequiredFieldHighlight(this);
+                updateSubmitButtonState();
+            });
+            document.getElementById('telepon').addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9+]/g, '');
+            });
+
+            // ==========================================
+            // 7. SUBMIT FORM & MODAL SUKSES ZOOM-IN
+            // ==========================================
+            function escapeHtml(value) {
+                return String(value).replace(/[&<>"']/g, (character) => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[character]);
+            }
+
+            function showSuccessModal(guest) {
+                modalIconContainer.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-4 bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-500/30';
+                modalIconContainer.innerHTML = `<i data-lucide="check-circle-2" class="w-9 h-9"></i>`;
+                modalTitle.textContent = 'Buku Tamu Tersimpan!';
+                modalBody.innerHTML = `
+                    <p>Terima kasih <strong>${escapeHtml(guest.nama)}</strong>, data kunjungan Anda di <strong>${escapeHtml(schoolName)}</strong> telah berhasil dicatat.</p>
+                    <div class="mt-4 p-4 bg-orange-50/80 rounded-2xl border border-orange-200/70 text-left text-xs space-y-2">
+                        <div class="flex justify-between"><span class="text-slate-500">Instansi / Asal:</span> <span class="font-bold text-slate-800">${escapeHtml(guest.instansi)} (${escapeHtml(guest.kota)})</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Bagian Dituju:</span> <span class="font-bold text-orange-700">${escapeHtml(guest.bagian)}</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Keperluan:</span> <span class="font-bold text-slate-800">${escapeHtml(guest.keperluan)}</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Waktu Masuk:</span> <span class="font-bold text-slate-800">${guest.tanggal} • ${guest.waktu} WIB</span></div>
+                    </div>
+                    <p class="mt-4 text-xs font-bold text-orange-700">Siap untuk tamu berikutnya dalam <span id="successCountdown">5</span> detik</p>
+                `;
+                btnCloseModal.textContent = 'Selesai Sekarang';
+                notificationModal.classList.remove('hidden');
+                lucide.createIcons({ nodes: [notificationModal] });
+
+                window.clearInterval(successCountdownTimer);
+                let remaining = 5;
+                successCountdownTimer = window.setInterval(() => {
+                    remaining -= 1;
+                    const countdown = document.getElementById('successCountdown');
+                    if (countdown) countdown.textContent = String(Math.max(0, remaining));
+                    if (remaining <= 0) finishSuccessReset();
+                }, 1000);
+            }
+
+            function finishSuccessReset() {
+                window.clearInterval(successCountdownTimer);
+                successCountdownTimer = null;
+                notificationModal.classList.add('hidden');
+                resetEntireForm();
+            }
+
+            btnCloseModal.addEventListener('click', finishSuccessReset);
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                if (!validateRequiredFields()) return;
+
+                let missingFields = [];
+
+                if (!capturedPhotoData) {
+                    cameraBox.classList.add('border-red-400');
+                    missingFields.push('Foto Diri');
+                }
+
+                if (!hasSigned) {
+                    signatureBox.classList.add('border-red-400');
+                    missingFields.push('Tanda Tangan');
+                }
+
+                if (missingFields.length > 0) {
+                    showToast(`Mohon lengkapi kolom wajib berikut: <strong>${missingFields.join(', ')}</strong>`, 'warning');
+                    if (!capturedPhotoData) {
+                        cameraBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        cameraBox.focus({ preventScroll: true });
+                    } else if (!hasSigned) {
+                        signatureBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        signatureBox.focus({ preventScroll: true });
+                    }
+                    return;
+                }
+
+                const now = new Date();
+                const newGuest = {
+                    nik: document.getElementById('nik').value.trim(),
+                    nama_lengkap: document.getElementById('nama').value.trim(),
+                    no_hp: document.getElementById('telepon').value.trim(),
+                    email: document.getElementById('email').value.trim(),
+                    instansi: document.getElementById('instansi').value.trim() || 'Umum / Pribadi',
+                    kota_instansi: document.getElementById('kota').value.trim(),
+                    bagian_tujuan: document.getElementById('bagian').value.trim(),
+                    keperluan: document.getElementById('keperluan').value.trim(),
+                    jenis_tamu: document.getElementById('jenisTamu').value,
+                    jumlah_orang: Number(document.getElementById('jumlahOrang').value),
+                    foto_base64: capturedPhotoData,
+                    ttd_base64: savedSignatureData
+                };
+
+                const submitLabel = btnSubmit.querySelector('span');
+                btnSubmit.disabled = true;
+                submitLabel.textContent = 'Menyimpan...';
+
+                try {
+                    const response = await fetch('/api/public/guests', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newGuest)
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.error || 'Data tamu gagal disimpan.');
+
+                    const displayGuest = {
+                        nama: newGuest.nama_lengkap,
+                        instansi: newGuest.instansi,
+                        kota: newGuest.kota_instansi,
+                        bagian: newGuest.bagian_tujuan,
+                        keperluan: newGuest.keperluan,
+                        tanggal: now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+                        waktu: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                    };
+                    showSuccessModal(displayGuest);
+                } catch (error) {
+                    showToast(error.message || 'Tidak dapat terhubung ke server. Silakan coba kembali.', 'warning');
+                } finally {
+                    btnSubmit.disabled = false;
+                    submitLabel.textContent = 'Simpan';
+                }
+            });
+
+            const minusJumlah = document.getElementById('minusJumlah');
+            const plusJumlah = document.getElementById('plusJumlah');
+            const jumlahOrangInput = document.getElementById('jumlahOrang');
+            minusJumlah.addEventListener('click', () => {
+                jumlahOrangInput.value = Math.max(1, Number(jumlahOrangInput.value || 1) - 1);
+                updateSubmitButtonState();
+            });
+            plusJumlah.addEventListener('click', () => {
+                jumlahOrangInput.value = Math.min(999, Number(jumlahOrangInput.value || 1) + 1);
+                updateSubmitButtonState();
+            });
+            jumlahOrangInput.addEventListener('change', () => {
+                jumlahOrangInput.value = Math.max(1, Math.min(999, Number(jumlahOrangInput.value || 1)));
+            });
+
+            let successCountdownTimer = null;
+
+            function resetEntireForm() {
+                form.reset();
+                stopMediaStream();
+                capturedPhotoData = null;
+                cameraState = 'idle';
+                photoPreview.classList.add('hidden');
+                photoBadge.classList.add('hidden');
+                webcamVideo.classList.add('hidden');
+                cameraPlaceholder.classList.remove('hidden');
+                cameraBox.classList.remove('border-solid', 'border-emerald-400', 'border-orange-500');
+                cameraBox.classList.add('border-dashed', 'border-orange-300/80');
+                cameraStatusTag.textContent = 'Wajib';
+                cameraStatusTag.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700';
+                btnCameraText.textContent = 'Mulai Kamera';
+
+                savedSignatureData = null;
+                hasSigned = false;
+                signatureCanvasHasInk = false;
+                renderSavedSignature();
+                btnSignatureText.textContent = 'Gambar Tanda Tangan';
+
+                updateSubmitButtonState();
+            }
+
+            async function loadPublicSettings() {
+                try {
+                    const [settingsResponse, departmentResponse, purposeResponse, cityResponse] = await Promise.all([
+                        fetch('/api/public/init'),
+                        fetch('/api/public/departments'),
+                        fetch('/api/public/purposes'),
+                        fetch('/data/kabupaten.json')
+                    ]);
+                    if (!settingsResponse.ok || !departmentResponse.ok || !purposeResponse.ok || !cityResponse.ok) {
+                        throw new Error('Daftar pilihan publik gagal dimuat.');
+                    }
+                    const [data, departmentData, purposeData, cities] = await Promise.all([
+                        settingsResponse.json(),
+                        departmentResponse.json(),
+                        purposeResponse.json(),
+                        cityResponse.json()
+                    ]);
+
+                    schoolName = data.settings?.nama_instansi || schoolName;
+                    document.getElementById('schoolName').textContent = `Selamat Datang di ${schoolName}`;
+                    document.getElementById('welcomeSubtitle').textContent =
+                        data.settings?.subjudul_sambutan || 'Silahkan untuk mengisi buku tamu terlebih dahulu';
+                    const schoolLogoImage = document.getElementById('schoolLogoImage');
+                    const defaultSchoolLogo = document.getElementById('defaultSchoolLogo');
+                    if (data.settings?.logo_sekolah) {
+                        schoolLogoImage.src = data.settings.logo_sekolah;
+                        schoolLogoImage.classList.remove('hidden');
+                        defaultSchoolLogo.classList.add('hidden');
+                    } else {
+                        schoolLogoImage.removeAttribute('src');
+                        schoolLogoImage.classList.add('hidden');
+                        defaultSchoolLogo.classList.remove('hidden');
+                    }
+
+                    const departmentOptions = document.getElementById('departmentOptions');
+                    for (const department of departmentData.departments || []) {
+                        const label = department.nama_pejabat
+                            ? `${department.nama_pejabat} - ${department.nama_bagian}`
+                            : department.nama_bagian;
+                        departmentOptions.append(new Option(label, label));
+                    }
+                    const purposeOptions = document.getElementById('purposeOptions');
+                    for (const purpose of purposeData.purposes || []) {
+                        purposeOptions.append(new Option(purpose.nama_keperluan, purpose.nama_keperluan));
+                    }
+                    const cityOptions = document.getElementById('cityOptions');
+                    for (const city of cities) {
+                        cityOptions.append(new Option(city, city));
+                    }
+                } catch (error) {
+                    showToast(error.message || 'Tidak dapat memuat pengaturan. Silakan muat ulang halaman.', 'warning');
+                }
+            }
+
+            loadPublicSettings();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f97316">
+    <title>Login Admin Buku Tamu</title>
+    <script src="/favicon.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at 15% 15%, #ffedd5 0, transparent 38%),
+                        radial-gradient(circle at 85% 85%, #fed7aa 0, transparent 34%),
+                        #fffaf5;
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: translateY(14px) scale(.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .zoom-in { animation: zoomIn .38s cubic-bezier(.22, 1, .36, 1) both; }
+        .zoom-button { transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease; }
+        .zoom-button:hover { transform: scale(1.03); }
+        .zoom-button:active { transform: scale(.97); }
+        .zoom-button:disabled { transform: none; opacity: .7; cursor: wait; }
+        .error-enter { animation: zoomIn .25s cubic-bezier(.22, 1, .36, 1) both; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-5 text-slate-800">
+    <main class="zoom-in w-full max-w-[440px]">
+        <section class="bg-white/90 backdrop-blur rounded-2xl border border-orange-100 shadow-[0_24px_70px_-28px_rgba(194,65,12,.32)] overflow-hidden">
+            <div class="h-2 bg-gradient-to-r from-orange-400 via-amber-400 to-orange-600"></div>
+            <div class="p-7 sm:p-9">
+                <h1 class="text-3xl font-extrabold text-center text-slate-900">Login Admin center</h1>
+
+                <div id="loginError" role="alert" aria-live="polite" class="hidden mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
+
+                <form id="loginForm" class="mt-7 space-y-5">
+                    <div>
+                        <label for="username" class="block text-xs font-bold text-slate-600 mb-2">Username</label>
+                        <div class="relative">
+                            <i data-lucide="user-round" class="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400"></i>
+                            <input id="username" name="username" autocomplete="username" required
+                                class="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-sm outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10"
+                                placeholder="Username admin">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="password" class="block text-xs font-bold text-slate-600 mb-2">Password</label>
+                        <div class="relative">
+                            <i data-lucide="key-round" class="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400"></i>
+                            <input id="password" name="password" type="password" autocomplete="current-password" required
+                                class="w-full h-12 pl-11 pr-12 rounded-xl border border-slate-200 bg-white text-sm outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10"
+                                placeholder="Masukkan password">
+                            <button id="togglePassword" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-slate-400 hover:text-orange-700 hover:bg-orange-50 flex items-center justify-center" aria-label="Tampilkan kata sandi" aria-pressed="false" title="Tampilkan kata sandi">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button id="loginButton" type="submit" class="zoom-button w-full h-12 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold text-sm shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Masuk</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+        <div class="mt-5 flex justify-center">
+            <a href="/" class="zoom-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-orange-700 hover:text-orange-800 transition-colors">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Portal Buku Tamu
+            </a>
+        </div>
+    </main>
+    <script>
+        lucide.createIcons();
+        const form = document.getElementById('loginForm');
+        const errorBox = document.getElementById('loginError');
+        const button = document.getElementById('loginButton');
+        const passwordInput = document.getElementById('password');
+        const togglePassword = document.getElementById('togglePassword');
+        const loginControls = Array.from(form.querySelectorAll('input, button'));
+        let loginLockTimer = null;
+        let loginLockActive = false;
+
+        function restoreLoginButton() {
+            button.innerHTML = '<i data-lucide="log-in" class="w-4 h-4"></i><span>Masuk</span>';
+            lucide.createIcons({ nodes: [button] });
+        }
+
+        function startLoginCooldown(seconds, message) {
+            window.clearTimeout(loginLockTimer);
+            const duration = Math.max(1, Math.ceil(Number(seconds) || 1));
+            const unlockAt = Date.now() + duration * 1000;
+            loginLockActive = true;
+            loginControls.forEach((control) => { control.disabled = true; });
+
+            const updateCountdown = () => {
+                const remaining = Math.max(0, Math.ceil((unlockAt - Date.now()) / 1000));
+                if (remaining === 0) {
+                    loginLockActive = false;
+                    loginControls.forEach((control) => { control.disabled = false; });
+                    errorBox.textContent = 'Waktu tunggu selesai. Silakan coba kembali.';
+                    restoreLoginButton();
+                    return;
+                }
+
+                errorBox.textContent = `${message} Coba lagi dalam ${remaining} detik.`;
+                errorBox.classList.remove('hidden');
+                button.innerHTML = `<i data-lucide="timer" class="w-4 h-4"></i><span>Tunggu ${remaining} detik</span>`;
+                lucide.createIcons({ nodes: [button] });
+                loginLockTimer = window.setTimeout(updateCountdown, 250);
+            };
+
+            updateCountdown();
+        }
+
+        fetch('/api/auth/me').then((response) => {
+            if (response.ok) window.location.replace('/admin.html');
+        }).catch(() => {});
+
+        togglePassword.addEventListener('click', () => {
+            const isVisible = passwordInput.type === 'text';
+            passwordInput.type = isVisible ? 'password' : 'text';
+            togglePassword.setAttribute('aria-pressed', String(!isVisible));
+            togglePassword.setAttribute('aria-label', isVisible ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi');
+            togglePassword.title = isVisible ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi';
+            togglePassword.innerHTML = `<i data-lucide="${isVisible ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>`;
+            lucide.createIcons({ nodes: [togglePassword] });
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (loginLockActive) return;
+            errorBox.classList.add('hidden');
+            button.disabled = true;
+            button.innerHTML = '<i data-lucide="loader-circle" class="w-4 h-4 animate-spin"></i><span>Memeriksa...</span>';
+            lucide.createIcons({ nodes: [button] });
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: form.username.value,
+                        password: form.password.value
+                    })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (response.status === 429 || Number(result.retryAfterSeconds) > 0) {
+                    startLoginCooldown(result.retryAfterSeconds, result.message || 'Terlalu banyak percobaan gagal.');
+                    return;
+                }
+                if (!response.ok) throw new Error(result.message || result.error || 'Username atau kata sandi salah');
+                window.location.assign('/admin.html');
+            } catch (error) {
+                errorBox.textContent = error.message || 'Tidak dapat terhubung ke server.';
+                errorBox.classList.remove('hidden');
+                errorBox.classList.add('error-enter');
+            } finally {
+                if (!loginLockActive) {
+                    button.disabled = false;
+                    restoreLoginButton();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

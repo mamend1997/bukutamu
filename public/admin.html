@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#fff7ed">
+    <title>Admin Buku Tamu - SMKN 1 Ciamis</title>
+    <script src="/favicon.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { color-scheme: light; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }
+        #sidebar { width: 258px; transition: width .25s ease, transform .25s ease; }
+        #mainContent { margin-left: 258px; transition: margin-left .25s ease; }
+        .sidebar-collapsed #sidebar { width: 76px; }
+        .sidebar-collapsed #mainContent { margin-left: 76px; }
+        .sidebar-collapsed .nav-label, .sidebar-collapsed .brand-copy, .sidebar-collapsed .sidebar-caption { display: none; }
+        .sidebar-collapsed .nav-link { justify-content: center; padding-inline: 0; }
+        .nav-link { transition: color .18s ease, background .18s ease, transform .25s cubic-bezier(.22, 1, .36, 1); }
+        .nav-link:hover { transform: scale(1.03); }
+        .nav-link:active { transform: scale(.97); }
+        .nav-link.active { background: #fff1e6; color: #c2410c; box-shadow: inset 3px 0 #f97316; }
+        .panel-enter { animation: panelEnter .28s cubic-bezier(.22, 1, .36, 1) both; }
+        @keyframes panelEnter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .modal-enter { animation: modalEnter .24s cubic-bezier(.22, 1, .36, 1) both; }
+        @keyframes modalEnter { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .icon-button { transition: color .16s ease, background .16s ease, transform .25s cubic-bezier(.22, 1, .36, 1); }
+        .icon-button:hover { transform: scale(1.03); }
+        .icon-button:active { transform: scale(.97); }
+        @media (max-width: 767px) {
+            #sidebar { width: 258px; transform: translateX(-100%); }
+            #mainContent, .sidebar-collapsed #mainContent { margin-left: 0; }
+            .mobile-sidebar-open #sidebar { transform: translateX(0); }
+            .mobile-sidebar-open #mobileOverlay { display: block; }
+            .sidebar-collapsed #sidebar { width: 258px; }
+            .sidebar-collapsed .nav-label, .sidebar-collapsed .brand-copy, .sidebar-collapsed .sidebar-caption { display: initial; }
+            .sidebar-collapsed .nav-link { justify-content: flex-start; padding-inline: 1rem; }
+        }
+        @media print {
+            body * { visibility: hidden !important; }
+            #printReport, #printReport * { visibility: visible !important; }
+            #printReport { display: block !important; position: absolute; inset: 0; width: 100%; padding: 18mm 15mm; color: #111827; }
+            #printReport table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+            #printReport th, #printReport td { border: 1px solid #6b7280; padding: 6px; text-align: left; }
+            #printReport th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800">
+    <div id="appShell" class="min-h-screen">
+        <div id="mobileOverlay" class="hidden fixed inset-0 z-30 bg-slate-950/40 md:hidden"></div>
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-orange-100 bg-white">
+            <div class="h-[74px] px-5 flex items-center gap-3 border-b border-slate-100 overflow-hidden">
+                <div class="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+                    <i data-lucide="book-user" class="w-5 h-5"></i>
+                </div>
+                <div class="brand-copy min-w-0">
+                    <p class="font-extrabold text-sm truncate">Buku Tamu</p>
+                </div>
+            </div>
+            <div class="px-3 pt-6">
+                <p class="sidebar-caption px-3 mb-2 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-400">Menu Utama</p>
+                <nav class="space-y-1" aria-label="Menu admin">
+                    <button class="nav-link active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600" data-nav="dashboard" title="Dashboard">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i><span class="nav-label">Dashboard</span>
+                    </button>
+                    <button class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600" data-nav="guests" title="Rekap Buku Tamu">
+                        <i data-lucide="clipboard-list" class="w-5 h-5 shrink-0"></i><span class="nav-label">Rekap Buku Tamu</span>
+                    </button>
+                    <button class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 super-only" data-nav="departments" title="Master Bagian">
+                        <i data-lucide="network" class="w-5 h-5 shrink-0"></i><span class="nav-label">Master Bagian / Tujuan</span>
+                    </button>
+                    <button class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 super-only" data-nav="purposes" title="Master Keperluan">
+                        <i data-lucide="list-checks" class="w-5 h-5 shrink-0"></i><span class="nav-label">Master Keperluan</span>
+                    </button>
+                    <button class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 super-only" data-nav="settings" title="Pengaturan & Akun">
+                        <i data-lucide="settings-2" class="w-5 h-5 shrink-0"></i><span class="nav-label">Pengaturan & Akun</span>
+                    </button>
+                </nav>
+            </div>
+            <div class="mt-auto p-3 border-t border-slate-100">
+                <a href="/" class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-500" title="Buka halaman publik">
+                    <i data-lucide="external-link" class="w-5 h-5 shrink-0"></i><span class="nav-label">Halaman Publik</span>
+                </a>
+                <button id="logoutButton" class="nav-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50" title="Keluar">
+                    <i data-lucide="log-out" class="w-5 h-5 shrink-0"></i><span class="nav-label">Keluar</span>
+                </button>
+            </div>
+        </aside>
+
+        <main id="mainContent" class="min-h-screen">
+            <header class="sticky top-0 z-20 h-[74px] px-4 sm:px-7 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button id="sidebarToggle" class="icon-button w-10 h-10 rounded-xl hover:bg-orange-50 text-slate-600 flex items-center justify-center" title="Ringkas menu" aria-label="Ringkas menu">
+                        <i data-lucide="panel-left-close" class="w-5 h-5"></i>
+                    </button>
+                    <button id="mobileMenuButton" class="hidden w-10 h-10 rounded-xl hover:bg-orange-50 text-slate-600 items-center justify-center" title="Buka menu" aria-label="Buka menu">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <h1 id="pageTitle" class="text-base sm:text-lg font-extrabold truncate">Dashboard</h1>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="hidden sm:block text-right">
+                        <p id="adminUsername" class="text-xs font-extrabold">Admin</p>
+                        <p id="adminFullName" class="text-[10px] text-slate-500">Administrator</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-extrabold text-sm" id="adminAvatar">A</div>
+                </div>
+            </header>
+
+            <div class="p-4 sm:p-7 max-w-[1500px] mx-auto">
+                <section data-view-section="dashboard" class="panel-enter space-y-6">
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div><h2 class="text-xl font-extrabold">Ringkasan kunjungan</h2><p class="text-sm text-slate-500 mt-1">Aktivitas buku tamu sekolah.</p></div>
+                        <span id="dashboardDate" class="text-xs font-bold text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-2"></span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">Tamu Hari Ini</span><span class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="sun" class="w-4 h-4"></i></span></div><p id="statToday" class="mt-4 text-3xl font-extrabold">0</p><p class="text-[11px] text-slate-400 mt-1">kunjungan</p></article>
+                        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">Tamu Minggu Ini</span><span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center"><i data-lucide="calendar-days" class="w-4 h-4"></i></span></div><p id="statWeek" class="mt-4 text-3xl font-extrabold">0</p><p class="text-[11px] text-slate-400 mt-1">kunjungan sejak Senin</p></article>
+                        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">Tamu Bulan Ini</span><span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center"><i data-lucide="calendar-range" class="w-4 h-4"></i></span></div><p id="statMonth" class="mt-4 text-3xl font-extrabold">0</p><p class="text-[11px] text-slate-400 mt-1">kunjungan bulan berjalan</p></article>
+                        <article class="bg-slate-900 border border-slate-900 rounded-2xl p-5 text-white shadow-sm"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-300">Total Tamu</span><span class="w-9 h-9 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center"><i data-lucide="users-round" class="w-4 h-4"></i></span></div><p id="statTotal" class="mt-4 text-3xl font-extrabold">0</p><p class="text-[11px] text-slate-400 mt-1">seluruh data tercatat</p></article>
+                        <article class="bg-amber-50 border border-amber-200 rounded-2xl p-5 shadow-sm"><div class="flex items-center justify-between"><span class="text-xs font-bold text-amber-800">Total Pengunjung</span><span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="contact-round" class="w-4 h-4"></i></span></div><p id="statTotalPeople" class="mt-4 text-3xl font-extrabold text-amber-900">0</p><p class="text-[11px] text-amber-700 mt-1">akumulasi jumlah orang</p></article>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><h3 class="font-extrabold mb-4">Top 5 Bagian / Tujuan</h3><div class="h-56"><canvas id="topDepartmentsChart"></canvas></div></section>
+                        <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><h3 class="font-extrabold mb-4">Top 5 Kabupaten/Kota</h3><div class="h-56"><canvas id="topCitiesChart"></canvas></div></section>
+                        <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><h3 class="font-extrabold mb-4">Tren Jam Sibuk</h3><div class="h-56"><canvas id="busyHoursChart"></canvas></div></section>
+                    </div>
+                    <div class="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-5">
+                        <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                            <div class="flex items-start justify-between gap-3 mb-4"><div><h3 class="font-extrabold">Kunjungan 7 hari terakhir</h3><p class="text-xs text-slate-500 mt-1">Jumlah tamu berdasarkan tanggal masuk.</p></div><span class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center"><i data-lucide="chart-no-axes-column-increasing" class="w-4 h-4"></i></span></div>
+                            <div class="h-64"><canvas id="visitsChart" aria-label="Grafik kunjungan tujuh hari"></canvas></div>
+                        </section>
+                        <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                            <div class="flex items-start justify-between gap-3 mb-4"><div><h3 class="font-extrabold">Tamu terbaru</h3><p class="text-xs text-slate-500 mt-1">Lima kunjungan terbaru hari ini.</p></div><button data-go="guests" class="text-xs font-bold text-orange-700 hover:text-orange-800">Lihat rekap</button></div>
+                            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100"><tr><th class="pb-3 pr-3">Nama</th><th class="pb-3 pr-3">Bagian</th><th class="pb-3">Status</th></tr></thead><tbody id="recentGuestsBody" class="divide-y divide-slate-100"></tbody></table></div>
+                        </section>
+                    </div>
+                </section>
+
+                <section data-view-section="guests" class="hidden space-y-5">
+                    <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Rekap Buku Tamu</h2><p class="text-sm text-slate-500 mt-1">Cari, periksa, dan tindak lanjuti kunjungan.</p></div><div class="flex flex-wrap gap-2"><button id="exportButton" class="action-button bg-emerald-700 hover:bg-emerald-800 text-white"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Export Excel</button><button id="printButton" class="action-button bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"><i data-lucide="printer" class="w-4 h-4"></i>Cetak Laporan</button></div></div>
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.4fr)_repeat(3,minmax(140px,1fr))_auto] gap-3 items-end">
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pencarian</span><span class="relative block"><i data-lucide="search" class="absolute left-3 top-3 w-4 h-4 text-slate-400"></i><input id="guestSearch" type="search" placeholder="Nama, NIK, instansi" class="field-input pl-9"></span></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Dari tanggal</span><input id="dateFrom" type="date" class="field-input"></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Sampai tanggal</span><input id="dateTo" type="date" class="field-input"></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Bagian tujuan</span><select id="departmentFilter" class="field-input"><option value="">Semua bagian</option></select></label>
+                            <button id="resetFilters" class="h-10 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600">Reset</button>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><p id="guestResultCount" class="text-xs font-bold text-slate-500">Memuat data...</p><span class="text-[10px] text-slate-400">Urutan terbaru</span></div>
+                        <div class="overflow-x-auto"><table class="min-w-[900px] w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Tamu</th><th class="px-4 py-3">Instansi</th><th class="px-4 py-3">Tujuan</th><th class="px-4 py-3">Waktu Masuk</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="guestTableBody" class="divide-y divide-slate-100"></tbody></table></div>
+                    </div>
+                </section>
+
+                <section data-view-section="departments" class="hidden space-y-5">
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div><h2 class="text-xl font-extrabold">Master Bagian / Tujuan</h2><p class="text-sm text-slate-500 mt-1">Atur pilihan tujuan yang tampil pada formulir publik.</p></div>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="downloadDepartmentTemplate" class="action-button border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"><i data-lucide="download" class="w-4 h-4"></i>Download Template Excel</button>
+                            <button id="importDepartmentsButton" class="action-button border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"><i data-lucide="upload" class="w-4 h-4"></i>Import Excel</button>
+                            <input id="departmentImportFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+                            <button id="addDepartmentButton" class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Bagian</button>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Jabatan / Bagian</th><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="departmentTableBody" class="divide-y divide-slate-100"></tbody></table></div></div>
+                </section>
+
+                <section data-view-section="purposes" class="hidden space-y-5">
+                    <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Master Keperluan</h2><p class="text-sm text-slate-500 mt-1">Kelola saran keperluan; teks baru dari formulir publik ditambahkan otomatis.</p></div><button id="addPurposeButton" class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Keperluan</button></div>
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Nama Keperluan</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="purposeTableBody" class="divide-y divide-slate-100"></tbody></table></div></div>
+                </section>
+
+                <section data-view-section="settings" class="hidden space-y-5 max-w-4xl">
+                    <div><h2 class="text-xl font-extrabold">Pengaturan & Akun</h2><p class="text-sm text-slate-500 mt-1">Identitas yang tampil pada halaman publik dan akses administrator.</p></div>
+                    <form id="settingsForm" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                        <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="building-2" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Identitas Instansi</h3><p class="text-xs text-slate-500">Teks sambutan halaman buku tamu.</p></div></div>
+                        <label class="block"><span class="field-label">Nama instansi</span><input id="settingInstitution" required maxlength="120" class="field-input"></label>
+                        <label class="block"><span class="field-label">Subjudul sambutan</span><input id="settingSubtitle" required maxlength="240" class="field-input"></label>
+                        <div>
+                            <span class="field-label">Logo sekolah</span>
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                                <div class="w-24 h-24 shrink-0 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden">
+                                    <img id="settingLogoPreview" alt="Pratinjau logo sekolah" class="hidden w-full h-full object-contain p-2">
+                                    <i id="settingLogoPlaceholder" data-lucide="image" class="w-8 h-8 text-slate-300"></i>
+                                </div>
+                                <div class="flex-1 space-y-2">
+                                    <input id="settingLogoFile" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:text-xs file:font-extrabold file:text-orange-700 hover:file:bg-orange-100">
+                                    <p id="settingLogoFilename" class="text-[11px] text-slate-500">Logo bawaan sedang digunakan.</p>
+                                    <button id="clearSchoolLogo" type="button" class="action-button min-h-8 border border-slate-200 text-slate-600 hover:bg-slate-50"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Gunakan logo bawaan</button>
+                                    <p class="text-[10px] text-slate-400">PNG, JPEG, atau WebP. Maksimal 2 MB.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-end"><button class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="save" class="w-4 h-4"></i>Simpan Pengaturan</button></div>
+                    </form>
+                    <form id="accountForm" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                        <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="user-round-cog" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Akun Administrator</h3><p class="text-xs text-slate-500">Konfirmasi password saat ini untuk menyimpan perubahan.</p></div></div>
+                        <label class="block"><span class="field-label">Username baru</span><input id="accountUsername" required minlength="3" maxlength="32" autocomplete="username" class="field-input"></label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><label class="block"><span class="field-label">Password saat ini</span><input id="currentPassword" required type="password" autocomplete="current-password" class="field-input"></label><label class="block"><span class="field-label">Password baru</span><input id="newPassword" required type="password" minlength="8" autocomplete="new-password" class="field-input" placeholder="Minimal 8 karakter"></label></div>
+                        <div class="flex justify-end"><button class="action-button bg-slate-900 hover:bg-slate-800 text-white"><i data-lucide="key-round" class="w-4 h-4"></i>Perbarui Akun</button></div>
+                    </form>
+                    <section id="accountManagementPanel" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between"><div><h3 class="font-extrabold text-sm">Manajemen Akun Operator/Admin</h3><p class="text-xs text-slate-500">Tambah akun, ubah role, reset password, atau hapus akun.</p></div><button id="addAccountButton" class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Akun</button></div>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-4 py-3">Username</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Role</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody id="accountTableBody" class="divide-y divide-slate-100"></tbody></table></div>
+                    </section>
+                    <section id="backupRestorePanel" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                        <div><h3 class="font-extrabold text-sm">Backup & Restore Database</h3><p class="text-xs text-slate-500">Unduh salinan SQLite aktif atau pulihkan database dari file .db.</p></div>
+                        <div class="flex flex-wrap gap-2"><button id="downloadBackupButton" class="action-button bg-slate-900 hover:bg-slate-800 text-white"><i data-lucide="download" class="w-4 h-4"></i>Download Backup</button><input id="restoreDatabaseFile" type="file" accept=".db,application/vnd.sqlite3" class="hidden"><button id="restoreDatabaseButton" class="action-button border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"><i data-lucide="database-backup" class="w-4 h-4"></i>Restore Database</button></div>
+                    </section>
+                    <section id="auditLogPanel" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                        <div><h3 class="font-extrabold text-sm">Log Aktivitas</h3><p class="text-xs text-slate-500">Riwayat tindakan administrator terbaru.</p></div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"><input id="auditSearch" class="field-input" placeholder="Cari log"><input id="auditUsername" class="field-input" placeholder="Username"><input id="auditFrom" type="date" class="field-input"><input id="auditTo" type="date" class="field-input"></div>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Username</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Detail</th></tr></thead><tbody id="auditTableBody" class="divide-y divide-slate-100"></tbody></table></div>
+                    </section>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <section class="modal-enter w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-2xl">
+            <div class="sticky top-0 z-10 px-5 py-4 border-b border-slate-100 bg-white flex items-center justify-between"><div><p class="text-[10px] font-extrabold uppercase tracking-wider text-orange-600">Detail kunjungan</p><h2 id="detailTitle" class="font-extrabold text-lg">Data Tamu</h2></div><button data-close-modal="detailModal" class="icon-button w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center" title="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <div id="detailContent" class="p-5"></div>
+        </section>
+    </div>
+
+    <div id="departmentModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <form id="departmentForm" class="modal-enter w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 space-y-5">
+            <div class="flex items-center justify-between"><h2 id="departmentModalTitle" class="font-extrabold text-lg">Tambah Bagian</h2><button type="button" data-close-modal="departmentModal" class="icon-button w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center" title="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <input id="departmentId" type="hidden"><label class="block"><span class="field-label">Jabatan / Bagian</span><input id="departmentName" required maxlength="100" class="field-input" placeholder="Contoh: Kepala Sekolah"></label>
+            <label class="block"><span class="field-label">Nama Pejabat / PIC <span class="font-medium text-slate-400">(opsional)</span></span><input id="departmentOfficial" maxlength="120" class="field-input" placeholder="Contoh: Drs. H. Ahmad Fauzi, M.Pd."></label>
+            <div class="flex justify-end gap-2"><button type="button" data-close-modal="departmentModal" class="action-button border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button><button class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="save" class="w-4 h-4"></i>Simpan</button></div>
+        </form>
+    </div>
+
+    <div id="purposeModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <form id="purposeForm" class="modal-enter w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 space-y-5">
+            <div class="flex items-center justify-between"><h2 id="purposeModalTitle" class="font-extrabold text-lg">Tambah Keperluan</h2><button type="button" data-close-modal="purposeModal" class="icon-button w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center" title="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <input id="purposeId" type="hidden"><label class="block"><span class="field-label">Nama keperluan</span><input id="purposeName" required maxlength="160" class="field-input" placeholder="Contoh: Rapat koordinasi"></label>
+            <div class="flex justify-end gap-2"><button type="button" data-close-modal="purposeModal" class="action-button border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button><button class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="save" class="w-4 h-4"></i>Simpan</button></div>
+        </form>
+    </div>
+
+    <div id="accountModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <form id="accountManageForm" class="modal-enter w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 space-y-4">
+            <input id="accountManageId" type="hidden"><input id="accountManageMode" type="hidden" value="create"><div class="flex items-center justify-between"><h2 id="accountModalTitle" class="font-extrabold text-lg">Tambah Akun</h2><button type="button" data-close-modal="accountModal" class="icon-button w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <label id="accountUsernameLabel" class="block"><span class="field-label">Username</span><input id="accountManageUsername" required minlength="3" maxlength="32" class="field-input"></label>
+            <label id="accountNameLabel" class="block"><span class="field-label">Nama lengkap</span><input id="accountManageName" required maxlength="120" class="field-input"></label>
+            <label id="accountRoleLabel" class="block"><span class="field-label">Role</span><select id="accountManageRole" class="field-input"><option value="operator">Operator</option><option value="super_admin">Super Admin</option></select></label>
+            <label id="accountPasswordLabel" class="block"><span class="field-label">Password baru</span><input id="accountManagePassword" type="password" minlength="8" class="field-input" placeholder="Minimal 8 karakter"></label>
+            <div class="flex justify-end gap-2"><button type="button" data-close-modal="accountModal" class="action-button border border-slate-200 text-slate-600">Batal</button><button class="action-button bg-orange-600 hover:bg-orange-700 text-white">Simpan</button></div>
+        </form>
+    </div>
+
+    <div id="departmentImportModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <section class="modal-enter w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl">
+            <header class="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div><h2 class="font-extrabold text-lg">Pratinjau Import Bagian</h2><p class="text-xs text-slate-500 mt-1">Periksa data sebelum dimasukkan ke master bagian.</p></div>
+                <button type="button" data-close-modal="departmentImportModal" class="icon-button w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center" title="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </header>
+            <div class="p-5 space-y-4">
+                <div id="departmentImportSummary" class="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-xs font-semibold text-orange-900"></div>
+                <div id="departmentImportIssues" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"></div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-[560px] w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-4 py-3">Nama Bagian / Jabatan</th><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Status</th></tr></thead>
+                        <tbody id="departmentImportPreviewBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" data-close-modal="departmentImportModal" class="action-button border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button>
+                    <button id="confirmDepartmentImport" type="button" class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="upload" class="w-4 h-4"></i>Import Data</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="confirmModal" class="hidden fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm p-4 items-center justify-center">
+        <section class="modal-enter w-full max-w-sm bg-white rounded-2xl shadow-2xl p-5"><div class="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-4"><i data-lucide="triangle-alert" class="w-5 h-5"></i></div><h2 id="confirmTitle" class="font-extrabold text-lg">Konfirmasi</h2><p id="confirmMessage" class="text-sm text-slate-500 mt-2">Tindakan ini tidak dapat dibatalkan.</p><div class="flex justify-end gap-2 mt-6"><button id="confirmCancel" class="action-button border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button><button id="confirmProceed" class="action-button bg-red-600 hover:bg-red-700 text-white">Hapus</button></div></section>
+    </div>
+
+    <div id="toastRegion" class="fixed z-[70] top-4 right-4 w-[min(360px,calc(100vw-2rem))] space-y-2" aria-live="polite"></div>
+    <div id="printReport" class="hidden"></div>
+
+    <style>
+        .field-input { width: 100%; height: 40px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0 11px; background: white; font-size: 12px; color: #1e293b; outline: none; transition: border-color .16s, box-shadow .16s; }
+        .field-input:focus { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.12); }
+        .field-label { display: block; margin-bottom: 7px; color: #475569; font-size: 11px; font-weight: 800; }
+        .action-button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border-radius: 9px; font-size: 11px; font-weight: 800; transition: transform .25s cubic-bezier(.22, 1, .36, 1), background .16s ease, box-shadow .16s ease; }
+        .action-button:hover { transform: scale(1.03); }
+        .action-button:active { transform: scale(.97); }
+        .action-button:disabled { opacity: .6; cursor: wait; transform: none; }
+    </style>
+    <script>
+        lucide.createIcons();
+
+        const state = { admin: null, chart: null, analyticsCharts: [], guests: [], departments: [], purposes: [], settings: {}, accounts: [], auditLogs: [], logoData: '', departmentImportRows: [], departmentImportBlankRows: [], departmentImportInvalidRows: [], confirmAction: null, departmentEditId: null, purposeEditId: null };
+        const sectionTitles = {
+            dashboard: 'Dashboard',
+            guests: 'Rekap Buku Tamu',
+            departments: 'Master Bagian / Tujuan',
+            purposes: 'Master Keperluan',
+            settings: 'Pengaturan & Akun'
+        };
+        const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[char]);
+        const formatDateTime = (value) => value
+            ? new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
+            : '-';
+        const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+        const modal = (id, open) => {
+            const element = document.getElementById(id);
+            element.classList.toggle('hidden', !open);
+            element.classList.toggle('flex', open);
+        };
+
+        function toast(message, type = 'success') {
+            const item = document.createElement('div');
+            item.className = `panel-enter flex items-start gap-3 rounded-xl border px-4 py-3 text-xs shadow-lg ${type === 'error' ? 'border-red-200 bg-white text-red-700' : 'border-emerald-200 bg-white text-emerald-800'}`;
+            item.innerHTML = `<i data-lucide="${type === 'error' ? 'circle-alert' : 'circle-check'}" class="w-4 h-4 shrink-0 mt-0.5"></i><span>${esc(message)}</span>`;
+            document.getElementById('toastRegion').append(item);
+            lucide.createIcons({ nodes: [item] });
+            setTimeout(() => item.remove(), 4000);
+        }
+
+        async function api(url, options = {}) {
+            const response = await fetch(url, {
+                credentials: 'same-origin',
+                ...options,
+                headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers }
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.status === 401) {
+                window.location.replace('/login.html');
+                throw new Error('Sesi berakhir. Silakan masuk kembali.');
+            }
+            if (!response.ok) throw new Error(result.error || 'Permintaan gagal.');
+            return result;
+        }
+
+        function setLoadingRow(tbody, columns, message = 'Memuat data...') {
+            tbody.innerHTML = `<tr><td colspan="${columns}" class="px-5 py-10 text-center text-xs text-slate-400">${esc(message)}</td></tr>`;
+        }
+
+        function showView(name) {
+            document.querySelectorAll('[data-view-section]').forEach((section) => {
+                section.classList.toggle('hidden', section.dataset.viewSection !== name);
+                section.classList.toggle('panel-enter', section.dataset.viewSection === name);
+            });
+            document.querySelectorAll('[data-nav]').forEach((button) => button.classList.toggle('active', button.dataset.nav === name));
+            document.getElementById('pageTitle').textContent = sectionTitles[name];
+            document.getElementById('appShell').classList.remove('mobile-sidebar-open');
+            if (name === 'dashboard') loadDashboard();
+            if (name === 'guests') loadGuests();
+            if (name === 'departments') loadDepartments();
+            if (name === 'purposes') loadPurposes();
+            if (name === 'settings') loadSettings();
+        }
+
+        async function loadDashboard() {
+            try {
+                const data = await api('/api/admin/dashboard');
+                document.getElementById('statToday').textContent = data.stats.today;
+                document.getElementById('statWeek').textContent = data.stats.week;
+                document.getElementById('statMonth').textContent = data.stats.month;
+                document.getElementById('statTotal').textContent = data.stats.total;
+                document.getElementById('statTotalPeople').textContent = data.stats.totalPeople;
+                document.getElementById('dashboardDate').textContent = new Date().toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
+                renderChart(data.chart);
+                renderAnalyticsCharts(data);
+                renderRecent(data.recent);
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function renderChart(chartData) {
+            if (state.chart) state.chart.destroy();
+            const context = document.getElementById('visitsChart').getContext('2d');
+            state.chart = new Chart(context, {
+                type: 'bar',
+                data: {
+                    labels: chartData.labels.map(formatDate),
+                    datasets: [{ label: 'Jumlah tamu', data: chartData.values, backgroundColor: '#f97316', hoverBackgroundColor: '#c2410c', borderRadius: 6, maxBarThickness: 34 }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { displayColors: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: 'Plus Jakarta Sans', size: 10 } } },
+                        y: { beginAtZero: true, ticks: { precision: 0, color: '#94a3b8', font: { size: 10 } }, grid: { color: '#f1f5f9' } }
+                    }
+                }
+            });
+        }
+
+        function renderAnalyticsCharts(data) {
+            state.analyticsCharts.forEach((chart) => chart.destroy());
+            state.analyticsCharts = [];
+            const palette = ['#ea580c', '#f97316', '#fb923c', '#f59e0b', '#d97706'];
+            const makeChart = (canvasId, type, labels, values, label) => {
+                const chart = new Chart(document.getElementById(canvasId), {
+                    type,
+                    data: { labels, datasets: [{ label, data: values, backgroundColor: palette, borderColor: '#ea580c', borderWidth: type === 'line' ? 2 : 0, borderRadius: type === 'bar' ? 6 : 0, tension: .3, fill: type === 'line' } ] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: type === 'line' ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxRotation: 35, minRotation: 25 } } } }
+                });
+                state.analyticsCharts.push(chart);
+            };
+            makeChart('topDepartmentsChart', 'bar', data.topDepartments.map((item) => item.label), data.topDepartments.map((item) => item.value), 'Jumlah orang');
+            makeChart('topCitiesChart', 'bar', data.topCities.map((item) => item.label), data.topCities.map((item) => item.value), 'Jumlah orang');
+            makeChart('busyHoursChart', 'line', data.busyHours.map((item) => item.label), data.busyHours.map((item) => item.value), 'Jumlah tamu');
+        }
+
+        function statusBadge(status) {
+            return status === 'Selesai'
+                ? '<span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">Selesai</span>'
+                : '<span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-700">Berkunjung</span>';
+        }
+
+        function renderRecent(guests) {
+            const tbody = document.getElementById('recentGuestsBody');
+            if (!guests.length) return setLoadingRow(tbody, 3, 'Belum ada data kunjungan.');
+            tbody.innerHTML = guests.map((guest) => `<tr>
+                <td class="py-3 pr-3"><p class="font-extrabold text-slate-700">${esc(guest.nama_lengkap)}</p><p class="text-[10px] text-slate-400 mt-0.5">${esc(formatDateTime(guest.waktu_masuk))}</p></td>
+                <td class="py-3 pr-3 text-slate-600">${esc(guest.bagian_tujuan)}</td>
+                <td class="py-3">${statusBadge(guest.status)}</td>
+            </tr>`).join('');
+        }
+
+        function guestQuery() {
+            const params = new URLSearchParams();
+            const q = document.getElementById('guestSearch').value.trim();
+            const from = document.getElementById('dateFrom').value;
+            const to = document.getElementById('dateTo').value;
+            const department = document.getElementById('departmentFilter').value;
+            if (q) params.set('q', q);
+            if (from) params.set('from', from);
+            if (to) params.set('to', to);
+            if (department) params.set('department', department);
+            return params.toString();
+        }
+
+        async function loadGuests() {
+            const tbody = document.getElementById('guestTableBody');
+            setLoadingRow(tbody, 6);
+            try {
+                const query = guestQuery();
+                const data = await api(`/api/admin/guests${query ? `?${query}` : ''}`);
+                state.guests = data.guests;
+                renderGuests();
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function renderGuests() {
+            const tbody = document.getElementById('guestTableBody');
+            const guests = state.guests;
+            document.getElementById('guestResultCount').textContent = `${guests.length} data ditemukan`;
+            if (!guests.length) return setLoadingRow(tbody, 6, 'Tidak ada data yang cocok dengan filter.');
+            tbody.innerHTML = guests.map((guest) => `<tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3.5"><p class="font-extrabold text-slate-800">${esc(guest.nama_lengkap)}</p><p class="text-[10px] text-slate-400 mt-1">NIK ${esc(guest.nik)} · ${esc(guest.no_hp)}</p></td>
+                <td class="px-4 py-3.5"><p class="font-semibold text-slate-700">${esc(guest.instansi || 'Umum / Pribadi')}</p><p class="text-[10px] text-slate-400 mt-1">${esc(guest.kota_instansi)}</p></td>
+                <td class="px-4 py-3.5"><p class="font-bold text-slate-700">${esc(guest.bagian_tujuan)}</p><p class="max-w-[200px] truncate text-[10px] text-slate-400 mt-1">${esc(guest.keperluan)}</p><span class="inline-flex mt-1 rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-extrabold text-orange-700">${esc(guest.jenis_tamu || 'Tamu Umum/Dinas')} · ${Number(guest.jumlah_orang || 1)} Orang</span></td>
+                <td class="px-4 py-3.5 whitespace-nowrap text-slate-600">${esc(formatDateTime(guest.waktu_masuk))}</td>
+                <td class="px-4 py-3.5">${statusBadge(guest.status)}</td>
+                <td class="px-5 py-3.5"><div class="flex justify-end gap-1">
+                    <button data-action="detail" data-id="${guest.id}" class="icon-button w-8 h-8 rounded-lg text-sky-700 hover:bg-sky-50 flex items-center justify-center" title="Lihat detail"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                    ${guest.status === 'Selesai' ? '' : `<button data-action="checkout" data-id="${guest.id}" class="icon-button w-8 h-8 rounded-lg text-emerald-700 hover:bg-emerald-50 flex items-center justify-center" title="Check-out"><i data-lucide="log-out" class="w-4 h-4"></i></button>`}
+                    ${state.admin.role === 'super_admin' ? `<button data-action="delete-guest" data-id="${guest.id}" data-name="${esc(guest.nama_lengkap)}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+                </div></td>
+            </tr>`).join('');
+            lucide.createIcons({ nodes: [tbody] });
+        }
+
+        async function loadDepartments() {
+            try {
+                const data = await api('/api/admin/departments');
+                state.departments = data.departments;
+                renderDepartments();
+                const filter = document.getElementById('departmentFilter');
+                const selected = filter.value;
+                filter.innerHTML = '<option value="">Semua bagian</option>' + state.departments.map((item) => `<option value="${esc(item.nama_bagian)}">${esc(item.nama_bagian)}</option>`).join('');
+                filter.value = selected;
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function renderDepartments() {
+            const tbody = document.getElementById('departmentTableBody');
+            if (!state.departments.length) return setLoadingRow(tbody, 4, 'Belum ada bagian.');
+            tbody.innerHTML = state.departments.map((department) => `<tr>
+                <td class="px-5 py-4 font-extrabold text-slate-700">${esc(department.nama_bagian)}</td>
+                <td class="px-4 py-4 text-slate-600">${esc(department.nama_pejabat || 'Belum diatur')}</td>
+                <td class="px-4 py-4"><button data-action="toggle-department" data-id="${department.id}" data-active="${department.is_active}" class="rounded-full px-3 py-1 text-[10px] font-extrabold ${department.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${department.is_active ? 'Aktif' : 'Nonaktif'}</button></td>
+                <td class="px-5 py-4"><div class="flex justify-end gap-1"><button data-action="edit-department" data-id="${department.id}" class="icon-button w-8 h-8 rounded-lg text-sky-700 hover:bg-sky-50 flex items-center justify-center" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button><button data-action="delete-department" data-id="${department.id}" data-name="${esc(department.nama_bagian)}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></td>
+            </tr>`).join('');
+            lucide.createIcons({ nodes: [tbody] });
+        }
+
+        function downloadDepartmentTemplate() {
+            if (!window.XLSX) return toast('Library Excel belum termuat.', 'error');
+            const rows = [
+                ['Nama Bagian / Jabatan', 'Nama Pejabat / PIC', 'Status'],
+                ['Kepala Sekolah', 'Drs. H. Ahmad Fauzi, M.Pd.', 'Aktif'],
+                ['Tata Usaha (TU)', 'Maman Rukman', 'Aktif']
+            ];
+            const sheet = XLSX.utils.aoa_to_sheet(rows);
+            sheet['!cols'] = [{ wch: 30 }, { wch: 32 }, { wch: 14 }];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, 'Master Bagian');
+            XLSX.writeFile(workbook, 'template-master-bagian.xlsx');
+        }
+
+        function normalizeImportHeader(value) {
+            return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+
+        async function parseDepartmentImport(file) {
+            if (!window.XLSX) throw new Error('Library Excel belum termuat.');
+            if (!/\.(xlsx|csv)$/i.test(file.name)) throw new Error('Pilih file .xlsx atau .csv.');
+            if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran file maksimal 5 MB.');
+
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: false });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            if (!sheet) throw new Error('File tidak memiliki lembar kerja.');
+            const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: true, raw: false });
+            const headerIndex = grid.findIndex((row) => row.some((value) => String(value ?? '').trim() !== ''));
+            if (headerIndex < 0) throw new Error('File tidak berisi header atau data.');
+
+            const headers = grid[headerIndex].map(normalizeImportHeader);
+            const nameIndex = headers.findIndex((name) => ['namabagianjabatan', 'namabagian', 'jabatanbagian'].includes(name));
+            const officialIndex = headers.findIndex((name) => ['namapejabatpic', 'namapejabat', 'pic'].includes(name));
+            const statusIndex = headers.findIndex((name) => name === 'status');
+            if (nameIndex < 0) throw new Error('Kolom Nama Bagian / Jabatan tidak ditemukan.');
+
+            const importRows = [];
+            const blankRows = [];
+            const invalidRows = [];
+            for (let index = headerIndex + 1; index < grid.length; index += 1) {
+                const row = grid[index] || [];
+                if (row.every((value) => String(value ?? '').trim() === '')) {
+                    blankRows.push(index + 1);
+                    continue;
+                }
+
+                const name = String(row[nameIndex] ?? '').trim();
+                if (!name) {
+                    invalidRows.push(index + 1);
+                    continue;
+                }
+
+                let isActive = null;
+                const status = statusIndex >= 0 ? String(row[statusIndex] ?? '').trim().toLowerCase() : '';
+                if (status) {
+                    if (['aktif', 'active', '1', 'true', 'yes', 'ya'].includes(status)) isActive = true;
+                    else if (['nonaktif', 'nonaktifkan', 'inactive', '0', 'false', 'no', 'tidak'].includes(status)) isActive = false;
+                    else {
+                        invalidRows.push(index + 1);
+                        continue;
+                    }
+                }
+
+                importRows.push({
+                    nama_bagian: name,
+                    nama_pejabat: officialIndex >= 0 ? String(row[officialIndex] ?? '').trim() : '',
+                    is_active: isActive
+                });
+            }
+
+            state.departmentImportRows = importRows;
+            state.departmentImportBlankRows = blankRows;
+            state.departmentImportInvalidRows = invalidRows;
+        }
+
+        function renderDepartmentImportPreview() {
+            const { departmentImportRows: rows, departmentImportBlankRows: blankRows, departmentImportInvalidRows: invalidRows } = state;
+            document.getElementById('departmentImportSummary').textContent =
+                `${rows.length} baris siap diimpor · ${blankRows.length} baris kosong diabaikan · ${invalidRows.length} baris tidak valid.`;
+
+            const issues = document.getElementById('departmentImportIssues');
+            const notes = [];
+            if (blankRows.length) notes.push(`Baris kosong: ${blankRows.join(', ')}.`);
+            if (invalidRows.length) notes.push(`Baris tidak valid (nama bagian/status): ${invalidRows.join(', ')}.`);
+            issues.textContent = notes.join(' ');
+            issues.classList.toggle('hidden', notes.length === 0);
+
+            const tbody = document.getElementById('departmentImportPreviewBody');
+            if (!rows.length) {
+                setLoadingRow(tbody, 3, 'Tidak ada baris valid untuk diimpor.');
+            } else {
+                tbody.innerHTML = rows.slice(0, 10).map((row) => `<tr>
+                    <td class="px-4 py-3 font-semibold text-slate-700">${esc(row.nama_bagian)}</td>
+                    <td class="px-4 py-3 text-slate-600">${esc(row.nama_pejabat || '-')}</td>
+                    <td class="px-4 py-3 text-slate-600">${row.is_active === null ? 'Tidak diubah' : row.is_active ? 'Aktif' : 'Nonaktif'}</td>
+                </tr>`).join('');
+                if (rows.length > 10) tbody.insertAdjacentHTML('beforeend', `<tr><td colspan="3" class="px-4 py-3 text-center text-slate-400">Dan ${rows.length - 10} baris lainnya...</td></tr>`);
+            }
+            document.getElementById('confirmDepartmentImport').disabled = rows.length === 0;
+        }
+
+        async function loadPurposes() {
+            try {
+                const data = await api('/api/admin/purposes');
+                state.purposes = data.purposes;
+                renderPurposes();
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function renderPurposes() {
+            const tbody = document.getElementById('purposeTableBody');
+            if (!state.purposes.length) return setLoadingRow(tbody, 3, 'Belum ada keperluan.');
+            tbody.innerHTML = state.purposes.map((purpose) => `<tr>
+                <td class="px-5 py-4 font-extrabold text-slate-700">${esc(purpose.nama_keperluan)}</td>
+                <td class="px-4 py-4"><button data-action="toggle-purpose" data-id="${purpose.id}" class="rounded-full px-3 py-1 text-[10px] font-extrabold ${purpose.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${purpose.is_active ? 'Aktif' : 'Nonaktif'}</button></td>
+                <td class="px-5 py-4"><div class="flex justify-end gap-1"><button data-action="edit-purpose" data-id="${purpose.id}" class="icon-button w-8 h-8 rounded-lg text-sky-700 hover:bg-sky-50 flex items-center justify-center" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button><button data-action="delete-purpose" data-id="${purpose.id}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></td>
+            </tr>`).join('');
+            lucide.createIcons({ nodes: [tbody] });
+        }
+
+        async function loadSettings() {
+            try {
+                const [settingsData, me] = await Promise.all([api('/api/admin/settings'), api('/api/auth/me')]);
+                state.settings = settingsData.settings;
+                document.getElementById('settingInstitution').value = state.settings.nama_instansi || '';
+                document.getElementById('settingSubtitle').value = state.settings.subjudul_sambutan || '';
+                renderSettingLogo(state.settings.logo_sekolah || '');
+                document.getElementById('accountUsername').value = me.admin.username;
+                await Promise.all([loadAccounts(), loadAuditLogs()]);
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        async function loadAccounts() {
+            try {
+                const data = await api('/api/admin/accounts');
+                state.accounts = data.accounts;
+                document.getElementById('accountTableBody').innerHTML = data.accounts.map((account) => `<tr>
+                    <td class="px-4 py-3 font-bold text-slate-700">${esc(account.username)}</td><td class="px-4 py-3 text-slate-600">${esc(account.nama_lengkap)}</td>
+                    <td class="px-4 py-3"><span class="rounded-full px-2 py-1 text-[10px] font-extrabold ${account.role === 'super_admin' ? 'bg-orange-100 text-orange-700' : 'bg-sky-100 text-sky-700'}">${account.role === 'super_admin' ? 'Super Admin' : 'Operator'}</span></td>
+                    <td class="px-4 py-3"><div class="flex justify-end gap-1"><button data-account-action="edit" data-id="${account.id}" class="icon-button w-8 h-8 rounded-lg text-sky-700 hover:bg-sky-50 flex items-center justify-center" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button><button data-account-action="password" data-id="${account.id}" class="icon-button w-8 h-8 rounded-lg text-amber-700 hover:bg-amber-50 flex items-center justify-center" title="Reset password"><i data-lucide="key-round" class="w-4 h-4"></i></button><button data-account-action="delete" data-id="${account.id}" data-name="${esc(account.username)}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></td>
+                </tr>`).join('');
+                lucide.createIcons({ nodes: [document.getElementById('accountTableBody')] });
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        async function loadAuditLogs() {
+            const params = new URLSearchParams();
+            const search = document.getElementById('auditSearch')?.value.trim();
+            const username = document.getElementById('auditUsername')?.value.trim();
+            const from = document.getElementById('auditFrom')?.value;
+            const to = document.getElementById('auditTo')?.value;
+            if (search) params.set('q', search); if (username) params.set('username', username); if (from) params.set('from', from); if (to) params.set('to', to);
+            try {
+                const data = await api(`/api/admin/audit-logs${params.toString() ? `?${params}` : ''}`);
+                document.getElementById('auditTableBody').innerHTML = data.logs.map((log) => `<tr><td class="px-4 py-3 whitespace-nowrap text-slate-500">${esc(formatDateTime(log.created_at))}</td><td class="px-4 py-3 font-bold text-slate-700">${esc(log.admin_username || '-')}</td><td class="px-4 py-3 text-orange-700 font-bold">${esc(log.aksi)}</td><td class="px-4 py-3 text-slate-600">${esc(log.detail || '-')}</td></tr>`).join('') || '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">Tidak ada log.</td></tr>';
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function renderSettingLogo(logoData) {
+            state.logoData = logoData;
+            const preview = document.getElementById('settingLogoPreview');
+            const placeholder = document.getElementById('settingLogoPlaceholder');
+            const filename = document.getElementById('settingLogoFilename');
+            if (logoData) {
+                preview.src = logoData;
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                filename.textContent = 'Logo kustom tersimpan.';
+            } else {
+                preview.removeAttribute('src');
+                preview.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                filename.textContent = 'Logo bawaan sedang digunakan.';
+            }
+        }
+
+        async function showGuestDetail(id) {
+            try {
+                const { guest } = await api(`/api/admin/guests/${id}`);
+                document.getElementById('detailTitle').textContent = guest.nama_lengkap;
+                document.getElementById('detailContent').innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-[1fr_260px] gap-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 text-xs">
+                            ${detailField('NIK', guest.nik)}${detailField('Nama Lengkap', guest.nama_lengkap)}
+                            ${detailField('Nomor HP', guest.no_hp)}${detailField('Email', guest.email || '-')}
+                            ${detailField('Instansi', guest.instansi || 'Umum / Pribadi')}${detailField('Kota Instansi', guest.kota_instansi)}
+                            ${detailField('Bagian Tujuan', guest.bagian_tujuan)}${detailField('Keperluan', guest.keperluan)}
+                            ${detailField('Jenis Tamu', guest.jenis_tamu || 'Tamu Umum/Dinas')}${detailField('Jumlah Rombongan', `${guest.jumlah_orang || 1} Orang`)}
+                            ${detailField('Waktu Masuk', formatDateTime(guest.waktu_masuk))}${detailField('Waktu Keluar', formatDateTime(guest.waktu_keluar))}
+                            ${detailField('Status', guest.status)}
+                        </div>
+                        <div class="space-y-4"><div><p class="field-label">Foto Diri</p><img src="${esc(guest.foto_base64)}" alt="Foto ${esc(guest.nama_lengkap)}" class="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200 bg-slate-50"></div><div><p class="field-label">Tanda Tangan</p><div class="h-24 rounded-xl border border-slate-200 bg-orange-50/40 p-2 flex items-center justify-center"><img src="${esc(guest.ttd_base64)}" alt="Tanda tangan ${esc(guest.nama_lengkap)}" class="max-h-full max-w-full object-contain"></div></div></div>
+                    </div>`;
+                modal('detailModal', true);
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function detailField(label, value) {
+            return `<div><p class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">${esc(label)}</p><p class="mt-1 font-bold text-slate-700 break-words">${esc(value)}</p></div>`;
+        }
+
+        function openConfirm(title, message, action, options = {}) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const confirmButton = document.getElementById('confirmProceed');
+            confirmButton.textContent = options.confirmText || 'Hapus';
+            confirmButton.className = options.confirmClass || 'action-button bg-red-600 hover:bg-red-700 text-white';
+            state.confirmAction = action;
+            modal('confirmModal', true);
+        }
+
+        async function updateGuestStatus(id) {
+            try {
+                await api(`/api/admin/guests/${id}/checkout`, { method: 'PATCH', body: '{}' });
+                toast('Tamu berhasil check-out.');
+                await loadGuests();
+                if (!document.querySelector('[data-view-section="dashboard"]').classList.contains('hidden')) loadDashboard();
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        async function confirmDeleteGuest(id) {
+            try {
+                await api(`/api/admin/guests/${id}`, { method: 'DELETE' });
+                toast('Data tamu berhasil dihapus.');
+                await loadGuests();
+                loadDashboard();
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        function exportGuests() {
+            if (!window.XLSX) return toast('Library Excel belum termuat.', 'error');
+            const rows = state.guests.map((guest, index) => ({
+                'No.': index + 1,
+                'NIK': guest.nik,
+                'Nama Lengkap': guest.nama_lengkap,
+                'Nomor HP': guest.no_hp,
+                'Email': guest.email || '',
+                'Instansi': guest.instansi || 'Umum / Pribadi',
+                'Kota Instansi': guest.kota_instansi,
+                'Bagian Tujuan': guest.bagian_tujuan,
+                'Keperluan': guest.keperluan,
+                'Jenis Tamu': guest.jenis_tamu || 'Tamu Umum/Dinas',
+                'Jumlah Orang': guest.jumlah_orang || 1,
+                'Status': guest.status,
+                'Waktu Masuk': formatDateTime(guest.waktu_masuk),
+                'Waktu Keluar': formatDateTime(guest.waktu_keluar)
+            }));
+            const sheet = XLSX.utils.json_to_sheet(rows);
+            sheet['!cols'] = [{ wch: 6 }, { wch: 20 }, { wch: 26 }, { wch: 18 }, { wch: 28 }, { wch: 24 }, { wch: 20 }, { wch: 24 }, { wch: 32 }, { wch: 24 }, { wch: 14 }, { wch: 16 }, { wch: 24 }, { wch: 24 }];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, 'Buku Tamu');
+            XLSX.writeFile(workbook, `rekap-buku-tamu-${new Date().toISOString().slice(0, 10)}.xlsx`);
+        }
+
+        function printGuests() {
+            const institution = state.settings.nama_instansi || 'SMKN 1 Ciamis';
+            const rows = state.guests.map((guest, index) => `<tr><td>${index + 1}</td><td>${esc(guest.waktu_masuk)}</td><td>${esc(guest.nama_lengkap)}<br>NIK: ${esc(guest.nik)}</td><td>${esc(guest.instansi || 'Umum / Pribadi')}<br>${esc(guest.kota_instansi)}</td><td>${esc(guest.bagian_tujuan)}</td><td>${esc(guest.keperluan)}<br>${esc(guest.jenis_tamu || 'Tamu Umum/Dinas')} · ${Number(guest.jumlah_orang || 1)} Orang</td><td>${esc(guest.status)}</td></tr>`).join('');
+            document.getElementById('printReport').innerHTML = `<div style="font-family:Arial,sans-serif"><header style="text-align:center;border-bottom:3px double #111;padding-bottom:12px;margin-bottom:20px"><div style="font-size:18px;font-weight:bold;text-transform:uppercase">${esc(institution)}</div><div style="font-size:12px;margin-top:5px">REKAPITULASI BUKU TAMU</div></header><p style="font-size:10pt;margin-bottom:12px">Dicetak: ${esc(new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }))} · Jumlah data: ${state.guests.length}</p><table><thead><tr><th>No.</th><th>Waktu Masuk</th><th>Identitas Tamu</th><th>Instansi / Kota</th><th>Bagian Tujuan</th><th>Keperluan</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Tidak ada data.</td></tr>'}</tbody></table><div style="display:flex;justify-content:flex-end;margin-top:48px;font-size:10pt"><div style="text-align:center;min-width:220px">Mengetahui,<br>Kepala Sekolah<br><br><br><u>(........................................)</u></div></div></div>`;
+            window.print();
+        }
+
+        async function boot() {
+            try {
+                const { admin } = await api('/api/auth/me');
+                state.admin = admin;
+                if (admin.role !== 'super_admin') {
+                    document.querySelectorAll('.super-only').forEach((element) => element.remove());
+                }
+                document.getElementById('adminUsername').textContent = admin.username;
+                document.getElementById('adminFullName').textContent = admin.nama_lengkap || 'Administrator';
+                document.getElementById('adminAvatar').textContent = (admin.username || 'A').slice(0, 1).toUpperCase();
+                await loadSettings();
+                showView('dashboard');
+                loadDepartments();
+            } catch (error) {
+                if (error.message !== 'Sesi berakhir. Silakan masuk kembali.') toast(error.message, 'error');
+            }
+        }
+
+        document.querySelectorAll('[data-nav]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.nav)));
+        document.querySelectorAll('[data-go]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.go)));
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            if (window.innerWidth < 768) document.getElementById('appShell').classList.toggle('mobile-sidebar-open');
+            else document.getElementById('appShell').classList.toggle('sidebar-collapsed');
+        });
+        document.getElementById('mobileMenuButton').addEventListener('click', () => document.getElementById('appShell').classList.add('mobile-sidebar-open'));
+        document.getElementById('mobileOverlay').addEventListener('click', () => document.getElementById('appShell').classList.remove('mobile-sidebar-open'));
+        window.addEventListener('resize', () => {
+            const mobile = window.innerWidth < 768;
+            document.getElementById('sidebarToggle').classList.toggle('hidden', mobile);
+            document.getElementById('mobileMenuButton').classList.toggle('hidden', !mobile);
+            document.getElementById('mobileMenuButton').classList.toggle('flex', mobile);
+        });
+        window.dispatchEvent(new Event('resize'));
+
+        let searchTimer;
+        document.getElementById('guestSearch').addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(loadGuests, 250);
+        });
+        ['dateFrom', 'dateTo', 'departmentFilter'].forEach((id) => document.getElementById(id).addEventListener('change', loadGuests));
+        document.getElementById('resetFilters').addEventListener('click', () => {
+            document.getElementById('guestSearch').value = '';
+            document.getElementById('dateFrom').value = '';
+            document.getElementById('dateTo').value = '';
+            document.getElementById('departmentFilter').value = '';
+            loadGuests();
+        });
+        document.getElementById('exportButton').addEventListener('click', exportGuests);
+        document.getElementById('printButton').addEventListener('click', printGuests);
+        document.getElementById('guestTableBody').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-action]');
+            if (!button) return;
+            const { action, id, name } = button.dataset;
+            if (action === 'detail') showGuestDetail(id);
+            if (action === 'checkout') updateGuestStatus(id);
+            if (action === 'delete-guest') openConfirm('Hapus data tamu?', `Data milik ${name} akan dihapus permanen.`, () => confirmDeleteGuest(id));
+        });
+
+        document.getElementById('addDepartmentButton').addEventListener('click', () => {
+            state.departmentEditId = null;
+            document.getElementById('departmentModalTitle').textContent = 'Tambah Bagian';
+            document.getElementById('departmentId').value = '';
+            document.getElementById('departmentName').value = '';
+            document.getElementById('departmentOfficial').value = '';
+            modal('departmentModal', true);
+        });
+        document.getElementById('departmentTableBody').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-action]');
+            if (!button) return;
+            const department = state.departments.find((item) => String(item.id) === button.dataset.id);
+            if (!department) return;
+            if (button.dataset.action === 'edit-department') {
+                state.departmentEditId = department.id;
+                document.getElementById('departmentModalTitle').textContent = 'Edit Bagian';
+                document.getElementById('departmentId').value = department.id;
+                document.getElementById('departmentName').value = department.nama_bagian;
+                document.getElementById('departmentOfficial').value = department.nama_pejabat || '';
+                modal('departmentModal', true);
+            }
+            if (button.dataset.action === 'toggle-department') {
+                api(`/api/admin/departments/${department.id}/active`, { method: 'PATCH', body: JSON.stringify({ is_active: !department.is_active }) })
+                    .then(() => Promise.all([loadDepartments(), loadDashboard()])).then(() => toast('Status bagian diperbarui.')).catch((error) => toast(error.message, 'error'));
+            }
+            if (button.dataset.action === 'delete-department') openConfirm('Hapus bagian?', `Bagian ${department.nama_bagian} akan dihapus dari pilihan.`, async () => {
+                await api(`/api/admin/departments/${department.id}`, { method: 'DELETE' });
+                await loadDepartments();
+                toast('Bagian berhasil dihapus.');
+            });
+        });
+        document.getElementById('departmentForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const name = document.getElementById('departmentName').value.trim();
+            const id = state.departmentEditId;
+            try {
+                await api(id ? `/api/admin/departments/${id}` : '/api/admin/departments', {
+                    method: id ? 'PUT' : 'POST',
+                    body: JSON.stringify({
+                        nama_bagian: name,
+                        nama_pejabat: document.getElementById('departmentOfficial').value.trim()
+                    })
+                });
+                modal('departmentModal', false);
+                await loadDepartments();
+                toast(id ? 'Nama bagian diperbarui.' : 'Bagian ditambahkan.');
+            } catch (error) { toast(error.message, 'error'); }
+        });
+
+        document.getElementById('downloadDepartmentTemplate').addEventListener('click', downloadDepartmentTemplate);
+        document.getElementById('importDepartmentsButton').addEventListener('click', () => {
+            document.getElementById('departmentImportFile').click();
+        });
+        document.getElementById('departmentImportFile').addEventListener('change', async (event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                await parseDepartmentImport(file);
+                renderDepartmentImportPreview();
+                modal('departmentImportModal', true);
+            } catch (error) {
+                toast(error.message || 'File tidak dapat dibaca.', 'error');
+            } finally {
+                event.target.value = '';
+            }
+        });
+        document.getElementById('confirmDepartmentImport').addEventListener('click', async () => {
+            const rows = state.departmentImportRows;
+            if (!rows.length) return;
+            const button = document.getElementById('confirmDepartmentImport');
+            button.disabled = true;
+            try {
+                const result = await api('/api/admin/departments/import', {
+                    method: 'POST',
+                    body: JSON.stringify({ rows })
+                });
+                await loadDepartments();
+                const skipped = result.skipped + state.departmentImportBlankRows.length + state.departmentImportInvalidRows.length;
+                const blankSummary = state.departmentImportBlankRows.length
+                    ? ` ${state.departmentImportBlankRows.length} baris kosong dilewati.`
+                    : '';
+                modal('departmentImportModal', false);
+                toast(`Import selesai: ${result.added} ditambahkan, ${result.updated} diperbarui, ${skipped} dilewati.${blankSummary}`);
+                state.departmentImportRows = [];
+                state.departmentImportBlankRows = [];
+                state.departmentImportInvalidRows = [];
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        document.getElementById('addPurposeButton').addEventListener('click', () => {
+            state.purposeEditId = null;
+            document.getElementById('purposeModalTitle').textContent = 'Tambah Keperluan';
+            document.getElementById('purposeId').value = '';
+            document.getElementById('purposeName').value = '';
+            modal('purposeModal', true);
+        });
+        document.getElementById('purposeTableBody').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-action]');
+            if (!button) return;
+            const purpose = state.purposes.find((item) => String(item.id) === button.dataset.id);
+            if (!purpose) return;
+            if (button.dataset.action === 'edit-purpose') {
+                state.purposeEditId = purpose.id;
+                document.getElementById('purposeModalTitle').textContent = 'Edit Keperluan';
+                document.getElementById('purposeId').value = purpose.id;
+                document.getElementById('purposeName').value = purpose.nama_keperluan;
+                modal('purposeModal', true);
+            }
+            if (button.dataset.action === 'toggle-purpose') {
+                api(`/api/admin/purposes/${purpose.id}/active`, {
+                    method: 'PATCH', body: JSON.stringify({ is_active: !purpose.is_active })
+                }).then(() => loadPurposes()).then(() => toast('Status keperluan diperbarui.'))
+                    .catch((error) => toast(error.message, 'error'));
+            }
+            if (button.dataset.action === 'delete-purpose') openConfirm('Hapus keperluan?', `Keperluan “${purpose.nama_keperluan}” akan dihapus dari pilihan.`, async () => {
+                await api(`/api/admin/purposes/${purpose.id}`, { method: 'DELETE' });
+                await loadPurposes();
+                toast('Keperluan berhasil dihapus.');
+            });
+        });
+        document.getElementById('purposeForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const name = document.getElementById('purposeName').value.trim();
+            const id = state.purposeEditId;
+            try {
+                await api(id ? `/api/admin/purposes/${id}` : '/api/admin/purposes', {
+                    method: id ? 'PUT' : 'POST', body: JSON.stringify({ nama_keperluan: name })
+                });
+                modal('purposeModal', false);
+                await loadPurposes();
+                toast(id ? 'Keperluan diperbarui.' : 'Keperluan ditambahkan.');
+            } catch (error) { toast(error.message, 'error'); }
+        });
+
+        document.getElementById('settingsForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            try {
+                const result = await api('/api/admin/settings', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        nama_instansi: document.getElementById('settingInstitution').value.trim(),
+                        subjudul_sambutan: document.getElementById('settingSubtitle').value.trim(),
+                        logo_sekolah: state.logoData
+                    })
+                });
+                state.settings = result.settings;
+                renderSettingLogo(state.settings.logo_sekolah || '');
+                window.setSchoolFavicon(state.settings.logo_sekolah || '');
+                toast('Pengaturan berhasil disimpan.');
+            } catch (error) { toast(error.message, 'error'); }
+        });
+        document.getElementById('settingLogoFile').addEventListener('change', (event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+            if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
+                toast('Pilih file PNG, JPEG, atau WebP maksimal 2 MB.', 'error');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result !== 'string') return toast('Logo tidak dapat dibaca.', 'error');
+                renderSettingLogo(reader.result);
+                document.getElementById('settingLogoFilename').textContent = file.name;
+            };
+            reader.onerror = () => toast('Logo tidak dapat dibaca.', 'error');
+            reader.readAsDataURL(file);
+        });
+        document.getElementById('clearSchoolLogo').addEventListener('click', () => {
+            renderSettingLogo('');
+            document.getElementById('settingLogoFile').value = '';
+        });
+        document.getElementById('accountForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            try {
+                const result = await api('/api/admin/account', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        username: document.getElementById('accountUsername').value.trim(),
+                        current_password: document.getElementById('currentPassword').value,
+                        new_password: document.getElementById('newPassword').value
+                    })
+                });
+                state.admin = result.admin;
+                document.getElementById('adminUsername').textContent = result.admin.username;
+                document.getElementById('adminAvatar').textContent = result.admin.username.slice(0, 1).toUpperCase();
+                document.getElementById('currentPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                toast(result.message);
+            } catch (error) { toast(error.message, 'error'); }
+        });
+
+        document.getElementById('addAccountButton').addEventListener('click', () => {
+            document.getElementById('accountModalTitle').textContent = 'Tambah Akun';
+            document.getElementById('accountManageId').value = '';
+            document.getElementById('accountManageUsername').value = '';
+            document.getElementById('accountManageName').value = '';
+            document.getElementById('accountManageRole').value = 'operator';
+            document.getElementById('accountManagePassword').value = '';
+            document.getElementById('accountManagePassword').required = true;
+            document.getElementById('accountManageMode').value = 'create';
+            document.getElementById('accountUsernameLabel').classList.remove('hidden');
+            document.getElementById('accountNameLabel').classList.remove('hidden');
+            document.getElementById('accountRoleLabel').classList.remove('hidden');
+            document.getElementById('accountPasswordLabel').classList.remove('hidden');
+            modal('accountModal', true);
+        });
+        document.getElementById('accountTableBody').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-account-action]'); if (!button) return;
+            const account = state.accounts.find((item) => String(item.id) === button.dataset.id); if (!account) return;
+            if (button.dataset.accountAction === 'edit') {
+                document.getElementById('accountModalTitle').textContent = 'Ubah Akun';
+                document.getElementById('accountManageId').value = account.id;
+                document.getElementById('accountManageUsername').value = account.username;
+                document.getElementById('accountManageName').value = account.nama_lengkap;
+                document.getElementById('accountManageRole').value = account.role;
+                document.getElementById('accountManagePassword').value = '';
+                document.getElementById('accountManagePassword').required = false;
+                document.getElementById('accountManageMode').value = 'edit';
+                document.getElementById('accountUsernameLabel').classList.remove('hidden');
+                document.getElementById('accountNameLabel').classList.remove('hidden');
+                document.getElementById('accountRoleLabel').classList.remove('hidden');
+                document.getElementById('accountPasswordLabel').classList.add('hidden');
+                modal('accountModal', true);
+            }
+            if (button.dataset.accountAction === 'password') {
+                document.getElementById('accountModalTitle').textContent = `Reset Password ${account.username}`;
+                document.getElementById('accountManageId').value = account.id;
+                document.getElementById('accountManagePassword').value = '';
+                document.getElementById('accountManagePassword').required = true;
+                document.getElementById('accountUsernameLabel').classList.add('hidden');
+                document.getElementById('accountNameLabel').classList.add('hidden');
+                document.getElementById('accountRoleLabel').classList.add('hidden');
+                document.getElementById('accountPasswordLabel').classList.remove('hidden');
+                document.getElementById('accountManageMode').value = 'password';
+                modal('accountModal', true);
+            }
+            if (button.dataset.accountAction === 'delete') openConfirm('Hapus akun?', `Akun ${account.username} akan dihapus permanen.`, async () => {
+                await api(`/api/admin/accounts/${account.id}`, { method: 'DELETE' });
+                await loadAccounts(); toast('Akun berhasil dihapus.');
+            });
+        });
+        document.getElementById('accountManageForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const id = document.getElementById('accountManageId').value;
+            const mode = document.getElementById('accountManageMode').value;
+            try {
+                if (mode === 'password') {
+                    await api(`/api/admin/accounts/${id}/password`, { method: 'PATCH', body: JSON.stringify({ new_password: document.getElementById('accountManagePassword').value }) });
+                    toast('Password berhasil direset.');
+                } else if (mode === 'edit') {
+                    await api(`/api/admin/accounts/${id}`, { method: 'PUT', body: JSON.stringify({ username: document.getElementById('accountManageUsername').value.trim(), nama_lengkap: document.getElementById('accountManageName').value.trim(), role: document.getElementById('accountManageRole').value }) });
+                    toast('Akun berhasil diperbarui.');
+                } else {
+                    await api('/api/admin/accounts', { method: 'POST', body: JSON.stringify({ username: document.getElementById('accountManageUsername').value.trim(), nama_lengkap: document.getElementById('accountManageName').value.trim(), role: document.getElementById('accountManageRole').value, password: document.getElementById('accountManagePassword').value }) });
+                    toast('Akun berhasil ditambahkan.');
+                }
+                modal('accountModal', false);
+                await loadAccounts();
+            } catch (error) { toast(error.message, 'error'); }
+        });
+
+        ['auditSearch', 'auditUsername', 'auditFrom', 'auditTo'].forEach((id) => {
+            document.getElementById(id)?.addEventListener(id === 'auditSearch' || id === 'auditUsername' ? 'input' : 'change', loadAuditLogs);
+        });
+        document.getElementById('downloadBackupButton').addEventListener('click', () => {
+            window.location.href = '/api/admin/backup';
+        });
+        document.getElementById('restoreDatabaseButton').addEventListener('click', () => document.getElementById('restoreDatabaseFile').click());
+        document.getElementById('restoreDatabaseFile').addEventListener('change', (event) => {
+            const file = event.target.files?.[0]; if (!file) return;
+            openConfirm('Restore database?', 'PERINGATAN: restore akan menggantikan seluruh data SQLite saat ini dan server perlu dimuat ulang.', async () => {
+                const form = new FormData(); form.append('database', file);
+                const response = await fetch('/api/admin/restore', { method: 'POST', credentials: 'same-origin', body: form });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Restore gagal.');
+                toast(result.message);
+                setTimeout(() => window.location.reload(), 700);
+            }, { confirmText: 'Restore Sekarang', confirmClass: 'action-button bg-red-700 hover:bg-red-800 text-white' });
+            event.target.value = '';
+        });
+
+        document.getElementById('confirmCancel').addEventListener('click', () => modal('confirmModal', false));
+        document.getElementById('confirmProceed').addEventListener('click', async () => {
+            const action = state.confirmAction;
+            modal('confirmModal', false);
+            state.confirmAction = null;
+            if (action) {
+                try { await action(); } catch (error) { toast(error.message, 'error'); }
+            }
+        });
+        document.querySelectorAll('[data-close-modal]').forEach((button) => button.addEventListener('click', () => modal(button.dataset.closeModal, false)));
+        document.querySelectorAll('.fixed.inset-0[data-close-modal]').forEach((overlay) => overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) modal(overlay.id, false);
+        }));
+        document.getElementById('logoutButton').addEventListener('click', () => {
+            openConfirm(
+                'Keluar dari sesi admin?',
+                'Sesi administrator akan diakhiri dan Anda akan kembali ke halaman login.',
+                async () => {
+                    await api('/api/auth/logout', { method: 'POST', body: '{}' });
+                    window.location.replace('/login.html');
+                },
+                { confirmText: 'Ya, Keluar' }
+            );
+        });
+
+        boot();
+    </script>
+</body>
+</html>
