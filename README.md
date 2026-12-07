@@ -34,12 +34,12 @@ Ganti `USERNAME/REPOSITORY` dengan alamat repository GitHub. Jangan commit file 
 
 1. Buat project Railway dan deploy dari repository GitHub tersebut.
 2. Gunakan root proyek sebagai Root Directory. Railway akan memakai script `npm start` dari `package.json`.
-3. Tambahkan Volume pada service Node.js dengan mount path `/app/data`.
+3. Tambahkan Volume pada service Node.js dengan mount path `/data`.
 4. Tambahkan variables berikut pada service:
 
    ```text
    NODE_ENV=production
-   DB_PATH=/app/data/bukutamu.db
+   DB_PATH=/data/bukutamu.db
    SESSION_SECRET=<secret acak minimal 32 karakter>
    ADMIN_USERNAME=<username admin awal>
    ADMIN_PASSWORD=<password admin awal minimal 8 karakter>
@@ -50,9 +50,9 @@ Ganti `USERNAME/REPOSITORY` dengan alamat repository GitHub. Jangan commit file 
    Buat secret acak, misalnya dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 5. Redeploy setelah volume dan variables disimpan. Railway menyediakan `PORT` secara otomatis.
 
-SQLite menyimpan data pada volume persisten. Pastikan mount path Volume sama persis dengan prefix `DB_PATH`; contoh: mount `/app/data` dan database `/app/data/bukutamu.db`. Gunakan satu replica aplikasi untuk menghindari beberapa proses menulis ke file SQLite yang sama.
+SQLite menyimpan data pada volume persisten. Pastikan mount path Volume sama persis dengan prefix `DB_PATH`; contoh: mount `/data` dan database `/data/bukutamu.db`. Gunakan satu replica aplikasi untuk menghindari beberapa proses menulis ke file SQLite yang sama.
 
-Setelah redeploy, log Railway harus menampilkan `SQLite database path: /app/data/bukutamu.db`. Jika log masih menampilkan `./data/bukutamu.db`, artinya `DB_PATH` belum terbaca atau deployment masih menggunakan instance lama.
+Setelah redeploy, log Railway harus menampilkan `SQLite database path: /data/bukutamu.db`. Jika log masih menampilkan `./data/bukutamu.db`, artinya `DB_PATH` belum terbaca atau deployment masih menggunakan instance lama.
 
 ## Route Utama
 
