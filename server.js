@@ -441,6 +441,34 @@ app.delete('/api/admin/departments/:id', requireSuperAdmin, (req, res) => {
   res.json({ message: 'Bagian berhasil dihapus.' });
 });
 
+app.post('/api/admin/departments/bulk-delete', requireSuperAdmin, (req, res) => {
+  const rawIds = req.body?.ids;
+  if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > 2000) {
+    return res.status(400).json({ error: 'Pilih antara 1 sampai 2.000 bagian untuk dihapus.' });
+  }
+  const ids = [...new Set(rawIds.map(Number))];
+  if (ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {
+    return res.status(400).json({ error: 'Daftar ID bagian tidak valid.' });
+  }
+
+  const deleteSelected = db.transaction((departmentIds) => {
+    const findDepartment = db.prepare('SELECT id, nama_bagian FROM departments WHERE id = ?');
+    const deleteDepartment = db.prepare('DELETE FROM departments WHERE id = ?');
+    const deleted = [];
+    for (const id of departmentIds) {
+      const department = findDepartment.get(id);
+      if (!department) continue;
+      deleteDepartment.run(id);
+      deleted.push(department.nama_bagian);
+    }
+    const notFound = departmentIds.length - deleted.length;
+    logAudit(req, 'department_bulk_delete', `Menghapus ${deleted.length} bagian: ${deleted.join(', ') || 'tidak ada'}; ${notFound} ID tidak ditemukan.`);
+    return { deleted: deleted.length, notFound };
+  });
+
+  res.json(deleteSelected(ids));
+});
+
 app.post('/api/admin/departments/import', requireSuperAdmin, (req, res) => {
   const rows = req.body?.rows;
   if (!Array.isArray(rows) || rows.length > 2000) {
@@ -494,7 +522,7 @@ app.post('/api/admin/departments/import', requireSuperAdmin, (req, res) => {
 
   const result = importRows(rows);
   logAudit(req, 'department_import', `Import bagian: ${result.added} ditambahkan, ${result.updated} diperbarui, ${result.skipped} dilewati.`);
-  res.json({ ...result, total: rows.length });
+  res.json({ ...result, total: rows.length, totalRows: rows.length });
 });
 
 app.get('/api/admin/purposes', (req, res) => {

@@ -170,10 +170,11 @@
                             <button id="downloadDepartmentTemplate" class="action-button border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"><i data-lucide="download" class="w-4 h-4"></i>Download Template Excel</button>
                             <button id="importDepartmentsButton" class="action-button border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"><i data-lucide="upload" class="w-4 h-4"></i>Import Excel</button>
                             <input id="departmentImportFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+                            <button id="deleteSelectedDepartmentsButton" class="action-button hidden bg-red-600 hover:bg-red-700 text-white"><i data-lucide="trash-2" class="w-4 h-4"></i><span>Hapus Terpilih (0)</span></button>
                             <button id="addDepartmentButton" class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="plus" class="w-4 h-4"></i>Tambah Bagian</button>
                         </div>
                     </div>
-                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Jabatan / Bagian</th><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="departmentTableBody" class="divide-y divide-slate-100"></tbody></table></div></div>
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3"><input id="selectAllDepartments" type="checkbox" class="h-4 w-4 accent-orange-600" aria-label="Pilih semua bagian"></th><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Jabatan / Bagian</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="departmentTableBody" class="divide-y divide-slate-100"></tbody></table></div></div>
                 </section>
 
                 <section data-view-section="purposes" class="hidden space-y-5">
@@ -273,7 +274,7 @@
                 <div id="departmentImportIssues" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"></div>
                 <div class="overflow-x-auto border border-slate-200 rounded-xl">
                     <table class="min-w-[560px] w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-4 py-3">Nama Bagian / Jabatan</th><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Status</th></tr></thead>
+                        <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-4 py-3">Nama Pejabat / PIC</th><th class="px-4 py-3">Jabatan / Bagian</th><th class="px-4 py-3">Status</th></tr></thead>
                         <tbody id="departmentImportPreviewBody" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
@@ -304,11 +305,13 @@
         .action-button:hover { transform: scale(1.03); }
         .action-button:active { transform: scale(.97); }
         .action-button:disabled { opacity: .6; cursor: wait; transform: none; }
+        .zoom-enter { animation: zoomEnter .22s cubic-bezier(.22, 1, .36, 1) both; }
+        @keyframes zoomEnter { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
     </style>
     <script>
         lucide.createIcons();
 
-        const state = { admin: null, chart: null, analyticsCharts: [], guests: [], departments: [], purposes: [], settings: {}, accounts: [], auditLogs: [], logoData: '', departmentImportRows: [], departmentImportBlankRows: [], departmentImportInvalidRows: [], confirmAction: null, departmentEditId: null, purposeEditId: null };
+        const state = { admin: null, chart: null, analyticsCharts: [], guests: [], departments: [], purposes: [], settings: {}, accounts: [], auditLogs: [], logoData: '', departmentImportRows: [], departmentImportBlankRows: [], departmentImportInvalidRows: [], departmentImportTotalRows: 0, selectedDepartmentIds: new Set(), confirmAction: null, departmentEditId: null, purposeEditId: null };
         const sectionTitles = {
             dashboard: 'Dashboard',
             guests: 'Rekap Buku Tamu',
@@ -498,25 +501,46 @@
 
         function renderDepartments() {
             const tbody = document.getElementById('departmentTableBody');
-            if (!state.departments.length) return setLoadingRow(tbody, 4, 'Belum ada bagian.');
+            if (!state.departments.length) {
+                setLoadingRow(tbody, 5, 'Belum ada bagian.');
+                updateDepartmentSelectionUI();
+                return;
+            }
             tbody.innerHTML = state.departments.map((department) => `<tr>
-                <td class="px-5 py-4 font-extrabold text-slate-700">${esc(department.nama_bagian)}</td>
+                <td class="px-5 py-4"><input type="checkbox" data-department-select="${department.id}" class="department-row-select h-4 w-4 accent-orange-600" aria-label="Pilih ${esc(department.nama_bagian)}" ${state.selectedDepartmentIds.has(String(department.id)) ? 'checked' : ''}></td>
                 <td class="px-4 py-4 text-slate-600">${esc(department.nama_pejabat || 'Belum diatur')}</td>
+                <td class="px-4 py-4 font-extrabold text-slate-700">${esc(department.nama_bagian)}</td>
                 <td class="px-4 py-4"><button data-action="toggle-department" data-id="${department.id}" data-active="${department.is_active}" class="rounded-full px-3 py-1 text-[10px] font-extrabold ${department.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${department.is_active ? 'Aktif' : 'Nonaktif'}</button></td>
                 <td class="px-5 py-4"><div class="flex justify-end gap-1"><button data-action="edit-department" data-id="${department.id}" class="icon-button w-8 h-8 rounded-lg text-sky-700 hover:bg-sky-50 flex items-center justify-center" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button><button data-action="delete-department" data-id="${department.id}" data-name="${esc(department.nama_bagian)}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></td>
             </tr>`).join('');
             lucide.createIcons({ nodes: [tbody] });
+            updateDepartmentSelectionUI();
+        }
+
+        function updateDepartmentSelectionUI() {
+            const ids = new Set(state.departments.map((department) => String(department.id)));
+            for (const id of state.selectedDepartmentIds) {
+                if (!ids.has(id)) state.selectedDepartmentIds.delete(id);
+            }
+            const selectedCount = state.selectedDepartmentIds.size;
+            const selectAll = document.getElementById('selectAllDepartments');
+            const bulkButton = document.getElementById('deleteSelectedDepartmentsButton');
+            selectAll.checked = state.departments.length > 0 && selectedCount === state.departments.length;
+            selectAll.indeterminate = selectedCount > 0 && selectedCount < state.departments.length;
+            bulkButton.querySelector('span').textContent = `Hapus Terpilih (${selectedCount})`;
+            bulkButton.classList.toggle('hidden', selectedCount === 0);
+            bulkButton.classList.toggle('zoom-enter', selectedCount > 0);
         }
 
         function downloadDepartmentTemplate() {
             if (!window.XLSX) return toast('Library Excel belum termuat.', 'error');
             const rows = [
-                ['Nama Bagian / Jabatan', 'Nama Pejabat / PIC', 'Status'],
-                ['Kepala Sekolah', 'Drs. H. Ahmad Fauzi, M.Pd.', 'Aktif'],
-                ['Tata Usaha (TU)', 'Maman Rukman', 'Aktif']
+                ['Nama Pejabat / PIC', 'Jabatan / Bagian', 'Status'],
+                ['Drs. H. Ahmad Fauzi, M.Pd.', 'Kepala Sekolah', 'Aktif'],
+                ['Maman Rukman', 'Tata Usaha (TU)', 'Aktif']
             ];
             const sheet = XLSX.utils.aoa_to_sheet(rows);
-            sheet['!cols'] = [{ wch: 30 }, { wch: 32 }, { wch: 14 }];
+            sheet['!cols'] = [{ wch: 32 }, { wch: 30 }, { wch: 14 }];
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, sheet, 'Master Bagian');
             XLSX.writeFile(workbook, 'template-master-bagian.xlsx');
@@ -539,24 +563,27 @@
             if (headerIndex < 0) throw new Error('File tidak berisi header atau data.');
 
             const headers = grid[headerIndex].map(normalizeImportHeader);
-            const nameIndex = headers.findIndex((name) => ['namabagianjabatan', 'namabagian', 'jabatanbagian'].includes(name));
-            const officialIndex = headers.findIndex((name) => ['namapejabatpic', 'namapejabat', 'pic'].includes(name));
-            const statusIndex = headers.findIndex((name) => name === 'status');
-            if (nameIndex < 0) throw new Error('Kolom Nama Bagian / Jabatan tidak ditemukan.');
+            const nameAliases = ['jabatanbagian', 'jabatan', 'bagian', 'namabagianjabatan', 'namabagian'];
+            const officialAliases = ['namapejabatpic', 'namapejabat', 'pic'];
+            const nameIndex = headers.findIndex((key) => nameAliases.includes(key));
+            const officialIndex = headers.findIndex((key) => officialAliases.includes(key));
+            const statusIndex = headers.findIndex((key) => key === 'status');
+            if (nameIndex < 0) throw new Error('Kolom Jabatan / Bagian tidak ditemukan.');
 
             const importRows = [];
             const blankRows = [];
             const invalidRows = [];
             for (let index = headerIndex + 1; index < grid.length; index += 1) {
                 const row = grid[index] || [];
-                if (row.every((value) => String(value ?? '').trim() === '')) {
-                    blankRows.push(index + 1);
+                const name = String(row[nameIndex] ?? '').trim().replace(/\s+/g, ' ');
+                const official = officialIndex >= 0 ? String(row[officialIndex] ?? '').trim().replace(/\s+/g, ' ') : '';
+                const rowNumber = index + 1;
+                if (!name && !official) {
+                    blankRows.push(rowNumber);
                     continue;
                 }
-
-                const name = String(row[nameIndex] ?? '').trim();
                 if (!name) {
-                    invalidRows.push(index + 1);
+                    invalidRows.push(rowNumber);
                     continue;
                 }
 
@@ -566,14 +593,14 @@
                     if (['aktif', 'active', '1', 'true', 'yes', 'ya'].includes(status)) isActive = true;
                     else if (['nonaktif', 'nonaktifkan', 'inactive', '0', 'false', 'no', 'tidak'].includes(status)) isActive = false;
                     else {
-                        invalidRows.push(index + 1);
+                        invalidRows.push(rowNumber);
                         continue;
                     }
                 }
 
                 importRows.push({
                     nama_bagian: name,
-                    nama_pejabat: officialIndex >= 0 ? String(row[officialIndex] ?? '').trim() : '',
+                    nama_pejabat: official,
                     is_active: isActive
                 });
             }
@@ -581,17 +608,18 @@
             state.departmentImportRows = importRows;
             state.departmentImportBlankRows = blankRows;
             state.departmentImportInvalidRows = invalidRows;
+            state.departmentImportTotalRows = grid.length - headerIndex - 1;
         }
 
         function renderDepartmentImportPreview() {
-            const { departmentImportRows: rows, departmentImportBlankRows: blankRows, departmentImportInvalidRows: invalidRows } = state;
+            const { departmentImportRows: rows, departmentImportBlankRows: blankRows, departmentImportInvalidRows: invalidRows, departmentImportTotalRows: totalRows } = state;
             document.getElementById('departmentImportSummary').textContent =
-                `${rows.length} baris siap diimpor · ${blankRows.length} baris kosong diabaikan · ${invalidRows.length} baris tidak valid.`;
+                `${totalRows} baris terbaca · ${rows.length} baris siap diimpor · ${blankRows.length + invalidRows.length} baris terlewat (${blankRows.length} kosong, ${invalidRows.length} tidak valid).`;
 
             const issues = document.getElementById('departmentImportIssues');
             const notes = [];
             if (blankRows.length) notes.push(`Baris kosong: ${blankRows.join(', ')}.`);
-            if (invalidRows.length) notes.push(`Baris tidak valid (nama bagian/status): ${invalidRows.join(', ')}.`);
+            if (invalidRows.length) notes.push(`Baris tidak valid (jabatan/bagian wajib diisi dan status harus valid): ${invalidRows.join(', ')}.`);
             issues.textContent = notes.join(' ');
             issues.classList.toggle('hidden', notes.length === 0);
 
@@ -600,8 +628,8 @@
                 setLoadingRow(tbody, 3, 'Tidak ada baris valid untuk diimpor.');
             } else {
                 tbody.innerHTML = rows.slice(0, 10).map((row) => `<tr>
-                    <td class="px-4 py-3 font-semibold text-slate-700">${esc(row.nama_bagian)}</td>
                     <td class="px-4 py-3 text-slate-600">${esc(row.nama_pejabat || '-')}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-700">${esc(row.nama_bagian)}</td>
                     <td class="px-4 py-3 text-slate-600">${row.is_active === null ? 'Tidak diubah' : row.is_active ? 'Aktif' : 'Nonaktif'}</td>
                 </tr>`).join('');
                 if (rows.length > 10) tbody.insertAdjacentHTML('beforeend', `<tr><td colspan="3" class="px-4 py-3 text-center text-slate-400">Dan ${rows.length - 10} baris lainnya...</td></tr>`);
@@ -857,6 +885,40 @@
                 toast('Bagian berhasil dihapus.');
             });
         });
+        document.getElementById('departmentTableBody').addEventListener('change', (event) => {
+            const checkbox = event.target.closest('[data-department-select]');
+            if (!checkbox) return;
+            const id = checkbox.dataset.departmentSelect;
+            if (checkbox.checked) state.selectedDepartmentIds.add(id);
+            else state.selectedDepartmentIds.delete(id);
+            updateDepartmentSelectionUI();
+        });
+        document.getElementById('selectAllDepartments').addEventListener('change', (event) => {
+            state.selectedDepartmentIds = event.target.checked
+                ? new Set(state.departments.map((department) => String(department.id)))
+                : new Set();
+            renderDepartments();
+        });
+        document.getElementById('deleteSelectedDepartmentsButton').addEventListener('click', () => {
+            const ids = [...state.selectedDepartmentIds];
+            if (!ids.length) return;
+            openConfirm(
+                'Hapus bagian terpilih?',
+                `${ids.length} data bagian akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`,
+                async () => {
+                    const result = await api('/api/admin/departments/bulk-delete', {
+                        method: 'POST',
+                        body: JSON.stringify({ ids: ids.map(Number) })
+                    });
+                    state.selectedDepartmentIds = new Set();
+                    document.getElementById('selectAllDepartments').checked = false;
+                    document.getElementById('selectAllDepartments').indeterminate = false;
+                    await loadDepartments();
+                    toast(`${result.deleted} bagian dihapus${result.notFound ? `, ${result.notFound} tidak ditemukan` : ''}.`);
+                },
+                { confirmText: `Hapus ${ids.length} Data` }
+            );
+        });
         document.getElementById('departmentForm').addEventListener('submit', async (event) => {
             event.preventDefault();
             const name = document.getElementById('departmentName').value.trim();
@@ -895,6 +957,7 @@
         document.getElementById('confirmDepartmentImport').addEventListener('click', async () => {
             const rows = state.departmentImportRows;
             if (!rows.length) return;
+            const totalRows = state.departmentImportTotalRows;
             const button = document.getElementById('confirmDepartmentImport');
             button.disabled = true;
             try {
@@ -904,14 +967,12 @@
                 });
                 await loadDepartments();
                 const skipped = result.skipped + state.departmentImportBlankRows.length + state.departmentImportInvalidRows.length;
-                const blankSummary = state.departmentImportBlankRows.length
-                    ? ` ${state.departmentImportBlankRows.length} baris kosong dilewati.`
-                    : '';
                 modal('departmentImportModal', false);
-                toast(`Import selesai: ${result.added} ditambahkan, ${result.updated} diperbarui, ${skipped} dilewati.${blankSummary}`);
+                toast(`Import selesai: ${totalRows} terbaca, ${result.added + result.updated} berhasil (${result.added} ditambahkan, ${result.updated} diperbarui), ${skipped} terlewat.`);
                 state.departmentImportRows = [];
                 state.departmentImportBlankRows = [];
                 state.departmentImportInvalidRows = [];
+                state.departmentImportTotalRows = 0;
             } catch (error) {
                 toast(error.message, 'error');
             } finally {
