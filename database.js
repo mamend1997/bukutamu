@@ -91,6 +91,29 @@ if (!departmentColumns.has('nama_pejabat')) {
   db.exec("ALTER TABLE departments ADD COLUMN nama_pejabat TEXT NOT NULL DEFAULT ''");
 }
 
+const hasUniqueDepartmentName = db.pragma('index_list(departments)').some((index) => {
+  if (!index.unique) return false;
+  const indexName = index.name.replaceAll('"', '""');
+  const columns = db.pragma(`index_info("${indexName}")`);
+  return columns.length === 1 && columns[0].name === 'nama_bagian';
+});
+if (hasUniqueDepartmentName) {
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE departments_migration (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nama_bagian TEXT NOT NULL,
+        nama_pejabat TEXT NOT NULL DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+      INSERT INTO departments_migration (id, nama_bagian, nama_pejabat, is_active)
+      SELECT id, nama_bagian, nama_pejabat, is_active FROM departments;
+      DROP TABLE departments;
+      ALTER TABLE departments_migration RENAME TO departments;
+    `);
+  })();
+}
+
 const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admins').get().count;
 if (adminCount === 0) {
   const adminUsername = (process.env.ADMIN_USERNAME || 'admin').trim();
@@ -119,11 +142,12 @@ const migrateDepartmentName = db.prepare(`
 `);
 migrateDepartmentName.run('Tata Usaha (TU)', 'Tata Usaha', 'Tata Usaha (TU)');
 migrateDepartmentName.run('Bimbingan Konseling (BK)', 'BK', 'Bimbingan Konseling (BK)');
-const insertDepartment = db.prepare(
-  'INSERT OR IGNORE INTO departments (nama_bagian) VALUES (?)'
-);
+const findSeedDepartment = db.prepare('SELECT 1 FROM departments WHERE lower(nama_bagian) = lower(?) LIMIT 1');
+const insertDepartment = db.prepare('INSERT INTO departments (nama_bagian) VALUES (?)');
 const seedDepartments = db.transaction(() => {
-  for (const department of departments) insertDepartment.run(department);
+  for (const department of departments) {
+    if (!findSeedDepartment.get(department)) insertDepartment.run(department);
+  }
 });
 seedDepartments();
 

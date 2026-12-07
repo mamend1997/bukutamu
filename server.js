@@ -394,34 +394,24 @@ app.post('/api/admin/departments', requireSuperAdmin, (req, res) => {
   const name = typeof req.body?.nama_bagian === 'string' ? req.body.nama_bagian.trim() : '';
   const official = typeof req.body?.nama_pejabat === 'string' ? req.body.nama_pejabat.trim() : '';
   if (!name) return res.status(400).json({ error: 'Nama bagian wajib diisi.' });
-  try {
-    const result = db.prepare(
-      'INSERT INTO departments (nama_bagian, nama_pejabat) VALUES (?, ?)'
-    ).run(name, official);
-    logAudit(req, 'department_create', `Menambahkan ${name}${official ? ` — ${official}` : ''}.`);
-    res.status(201).json({ id: result.lastInsertRowid, nama_bagian: name, nama_pejabat: official, is_active: 1 });
-  } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({ error: 'Nama bagian sudah digunakan.' });
-    throw error;
-  }
+  const result = db.prepare(
+    'INSERT INTO departments (nama_bagian, nama_pejabat) VALUES (?, ?)'
+  ).run(name, official);
+  logAudit(req, 'department_create', `Menambahkan ${name}${official ? ` — ${official}` : ''}.`);
+  res.status(201).json({ id: result.lastInsertRowid, nama_bagian: name, nama_pejabat: official, is_active: 1 });
 });
 
 app.put('/api/admin/departments/:id', requireSuperAdmin, (req, res) => {
   const name = typeof req.body?.nama_bagian === 'string' ? req.body.nama_bagian.trim() : '';
   const official = typeof req.body?.nama_pejabat === 'string' ? req.body.nama_pejabat.trim() : '';
   if (!name) return res.status(400).json({ error: 'Nama bagian wajib diisi.' });
-  try {
-    const previous = db.prepare('SELECT nama_bagian FROM departments WHERE id = ?').get(req.params.id);
-    const result = db.prepare(
-      'UPDATE departments SET nama_bagian = ?, nama_pejabat = ? WHERE id = ?'
-    ).run(name, official, req.params.id);
-    if (result.changes === 0) return res.status(404).json({ error: 'Bagian tidak ditemukan.' });
-    logAudit(req, 'department_update', `Memperbarui ${previous?.nama_bagian || req.params.id} menjadi ${name}${official ? ` — ${official}` : ''}.`);
-    res.json({ message: 'Nama bagian diperbarui.' });
-  } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({ error: 'Nama bagian sudah digunakan.' });
-    throw error;
-  }
+  const previous = db.prepare('SELECT nama_bagian FROM departments WHERE id = ?').get(req.params.id);
+  const result = db.prepare(
+    'UPDATE departments SET nama_bagian = ?, nama_pejabat = ? WHERE id = ?'
+  ).run(name, official, req.params.id);
+  if (result.changes === 0) return res.status(404).json({ error: 'Bagian tidak ditemukan.' });
+  logAudit(req, 'department_update', `Memperbarui ${previous?.nama_bagian || req.params.id} menjadi ${name}${official ? ` — ${official}` : ''}.`);
+  res.json({ message: 'Nama bagian diperbarui.' });
 });
 
 app.patch('/api/admin/departments/:id/active', requireSuperAdmin, (req, res) => {
@@ -475,20 +465,13 @@ app.post('/api/admin/departments/import', requireSuperAdmin, (req, res) => {
     return res.status(400).json({ error: 'Data import tidak valid atau melebihi 2.000 baris.' });
   }
 
-  const findDepartment = db.prepare('SELECT id FROM departments WHERE lower(nama_bagian) = lower(?)');
   const insertDepartment = db.prepare(`
     INSERT INTO departments (nama_bagian, nama_pejabat, is_active)
     VALUES (?, ?, COALESCE(?, 1))
   `);
-  const updateDepartment = db.prepare(`
-    UPDATE departments
-    SET nama_bagian = ?, nama_pejabat = ?, is_active = COALESCE(?, is_active)
-    WHERE id = ?
-  `);
 
   const importRows = db.transaction((items) => {
     let added = 0;
-    let updated = 0;
     let skipped = 0;
 
     for (const row of items) {
@@ -507,17 +490,11 @@ app.post('/api/admin/departments/import', requireSuperAdmin, (req, res) => {
         continue;
       }
 
-      const existing = findDepartment.get(name);
-      if (existing) {
-        updateDepartment.run(name, official, isActive, existing.id);
-        updated += 1;
-      } else {
-        insertDepartment.run(name, official, isActive);
-        added += 1;
-      }
+      insertDepartment.run(name, official, isActive);
+      added += 1;
     }
 
-    return { added, updated, skipped };
+    return { added, updated: 0, skipped };
   });
 
   const result = importRows(rows);
