@@ -186,7 +186,6 @@
                     <form id="settingsForm" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
                         <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="building-2" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Identitas Instansi</h3><p class="text-xs text-slate-500">Teks sambutan halaman buku tamu.</p></div></div>
                         <label class="block"><span class="field-label">Nama instansi</span><input id="settingInstitution" required maxlength="120" class="field-input"></label>
-                        <label class="block"><span class="field-label">Subjudul sambutan</span><input id="settingSubtitle" required maxlength="240" class="field-input"></label>
                         <div>
                             <span class="field-label">Logo sekolah</span>
                             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -634,7 +633,6 @@
                 const [settingsData, me] = await Promise.all([api('/api/admin/settings'), api('/api/auth/me')]);
                 state.settings = settingsData.settings;
                 document.getElementById('settingInstitution').value = state.settings.nama_instansi || '';
-                document.getElementById('settingSubtitle').value = state.settings.subjudul_sambutan || '';
                 renderSettingLogo(state.settings.logo_sekolah || '');
                 document.getElementById('accountUsername').value = me.admin.username;
                 await Promise.all([loadAccounts(), loadAuditLogs()]);
@@ -973,7 +971,6 @@
                     method: 'PUT',
                     body: JSON.stringify({
                         nama_instansi: document.getElementById('settingInstitution').value.trim(),
-                        subjudul_sambutan: document.getElementById('settingSubtitle').value.trim(),
                         logo_sekolah: state.logoData
                     })
                 });

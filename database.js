@@ -161,6 +161,5 @@ const insertSetting = db.prepare(
   'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
 );
 insertSetting.run('nama_instansi', 'SMKN 1 Ciamis');
-insertSetting.run('subjudul_sambutan', 'Silahkan untuk mengisi buku tamu terlebih dahulu');
 
 module.exports = db;

@@ -555,9 +555,8 @@ app.get('/api/admin/settings', requireSuperAdmin, (req, res) => {
 
 app.put('/api/admin/settings', requireSuperAdmin, (req, res) => {
   const namaInstansi = typeof req.body?.nama_instansi === 'string' ? req.body.nama_instansi.trim() : '';
-  const subjudul = typeof req.body?.subjudul_sambutan === 'string' ? req.body.subjudul_sambutan.trim() : '';
   const logo = req.body?.logo_sekolah;
-  if (!namaInstansi || !subjudul) return res.status(400).json({ error: 'Nama instansi dan subjudul wajib diisi.' });
+  if (!namaInstansi) return res.status(400).json({ error: 'Nama instansi wajib diisi.' });
   if (logo !== undefined && typeof logo !== 'string') {
     return res.status(400).json({ error: 'Format logo tidak valid.' });
   }
@@ -571,8 +570,6 @@ app.put('/api/admin/settings', requireSuperAdmin, (req, res) => {
   const saveSettings = db.transaction(() => {
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
       .run('nama_instansi', namaInstansi);
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-      .run('subjudul_sambutan', subjudul);
     if (typeof logo === 'string') {
       db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
         .run('logo_sekolah', logo);
@@ -811,13 +808,31 @@ app.get('/api/admin/audit-logs', requireSuperAdmin, (req, res) => {
   res.json({ logs, actions });
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, filePath) => {
+    if (/[/\\](index\.html|login\.html|admin\.html)$/.test(filePath)) {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+    }
+  }
+}));
+
+app.get(['/', '/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
 app.get('/api/public/init', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   const settings = adminSettings();
   const departments = db.prepare(
     'SELECT id, nama_bagian, nama_pejabat FROM departments WHERE is_active = 1 ORDER BY id'
