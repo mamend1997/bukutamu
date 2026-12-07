@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 
 const databasePath = path.resolve(process.env.DB_PATH || './data/bukutamu.db');
 fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+console.log(`SQLite database path: ${databasePath}`);
 
 const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');

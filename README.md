@@ -50,7 +50,9 @@ Ganti `USERNAME/REPOSITORY` dengan alamat repository GitHub. Jangan commit file 
    Buat secret acak, misalnya dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 5. Redeploy setelah volume dan variables disimpan. Railway menyediakan `PORT` secara otomatis.
 
-SQLite menyimpan data pada volume persisten. Gunakan satu replica aplikasi untuk menghindari beberapa proses menulis ke file SQLite yang sama.
+SQLite menyimpan data pada volume persisten. Pastikan mount path Volume sama persis dengan prefix `DB_PATH`; contoh: mount `/app/data` dan database `/app/data/bukutamu.db`. Gunakan satu replica aplikasi untuk menghindari beberapa proses menulis ke file SQLite yang sama.
+
+Setelah redeploy, log Railway harus menampilkan `SQLite database path: /app/data/bukutamu.db`. Jika log masih menampilkan `./data/bukutamu.db`, artinya `DB_PATH` belum terbaca atau deployment masih menggunakan instance lama.
 
 ## Route Utama
 
