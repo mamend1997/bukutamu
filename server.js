@@ -8,6 +8,7 @@ const session = require('express-session');
 const SqliteStore = require('better-sqlite3-session-store')(session);
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
+const crypto = require('node:crypto');
 const db = require('./database');
 
 const app = express();
@@ -18,8 +19,13 @@ const uploadDatabase = multer({
   limits: { fileSize: 100 * 1024 * 1024, files: 1 }
 });
 
+const sessionSecret = process.env.SESSION_SECRET || (
+  isProduction
+    ? crypto.randomBytes(32).toString('hex')
+    : 'development-secret-change-before-deploy'
+);
 if (isProduction && !process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET wajib disetel di lingkungan production.');
+  console.warn('PERINGATAN: SESSION_SECRET belum disetel. Menggunakan secret sementara; setel variable untuk mempertahankan sesi antar-redeploy.');
 }
 
 if (isProduction) app.set('trust proxy', 1);
@@ -31,7 +37,7 @@ app.use(session({
     expired: { clear: true, intervalMs: 15 * 60 * 1000 }
   }),
   name: 'bukutamu.sid',
-  secret: process.env.SESSION_SECRET || 'development-secret-change-before-deploy',
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -66,7 +72,7 @@ function logAudit(req, aksi, detail) {
 }
 
 function requireAdminPage(req, res, next) {
-  if (!req.session.adminId) return res.redirect('/login.html');
+  if (!req.session.adminId) return res.redirect('/login');
   next();
 }
 
@@ -232,15 +238,17 @@ app.get('/api/auth/me', (req, res) => {
   res.json({ authenticated: true, admin });
 });
 
-app.get('/login.html', (req, res, next) => {
+function serveLoginPage(req, res) {
   const admin = req.session.adminId
     ? db.prepare('SELECT id FROM admins WHERE id = ?').get(req.session.adminId)
     : null;
-  if (admin) return res.redirect('/admin.html');
-  next();
-});
+  if (admin) return res.redirect('/admin');
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+}
 
-app.get('/admin.html', requireAdminPage, (req, res) => {
+app.get(['/login', '/login.html'], serveLoginPage);
+
+app.get(['/admin', '/admin.html'], requireAdminPage, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
@@ -804,6 +812,10 @@ app.get('/api/admin/audit-logs', requireSuperAdmin, (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
 
 app.get('/api/public/init', (req, res) => {
   const settings = adminSettings();

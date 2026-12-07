@@ -41,7 +41,11 @@ Ganti `USERNAME/REPOSITORY` dengan alamat repository GitHub. Jangan commit file 
    NODE_ENV=production
    DB_PATH=/app/data/bukutamu.db
    SESSION_SECRET=<secret acak minimal 32 karakter>
+   ADMIN_USERNAME=<username admin awal>
+   ADMIN_PASSWORD=<password admin awal minimal 8 karakter>
    ```
+
+   `ADMIN_USERNAME` dan `ADMIN_PASSWORD` hanya dipakai saat tabel `admins` masih kosong. Railway membutuhkan `SESSION_SECRET` agar sesi login HTTPS berfungsi dengan stabil. Gunakan `PORT` yang disediakan Railway secara otomatis.
 
    Buat secret acak, misalnya dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 5. Redeploy setelah volume dan variables disimpan. Railway menyediakan `PORT` secara otomatis.
