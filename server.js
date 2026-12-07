@@ -30,7 +30,7 @@ if (isProduction && !process.env.SESSION_SECRET) {
 
 if (isProduction) app.set('trust proxy', 1);
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(session({
   store: new SqliteStore({
     client: db,
@@ -862,7 +862,67 @@ app.get('/api/public/purposes', (req, res) => {
   res.json({ purposes });
 });
 
+const publicBurstWindowMs = 15 * 1000;
+const publicBurstLimit = 5;
+const publicBurstRequests = new WeakMap();
+
+function getPublicBurstRecord(req) {
+  const source = req.socket;
+  const now = Date.now();
+  let record = publicBurstRequests.get(source);
+  if (!record || now - record.windowStart >= publicBurstWindowMs) {
+    record = { windowStart: now, count: 0 };
+    publicBurstRequests.set(source, record);
+  }
+  record.count += 1;
+  return record;
+}
+
+function parseSafeImageData(value, fieldName) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return { error: `${fieldName} wajib diisi dengan format gambar yang valid.` };
+  }
+
+  const match = value.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) {
+    return { error: `${fieldName} harus menggunakan format data:image/png, data:image/jpeg, atau data:image/webp.` };
+  }
+
+  let buffer;
+  try {
+    buffer = Buffer.from(match[2], 'base64');
+  } catch (_) {
+    return { error: `${fieldName} tidak valid atau formatnya rusak.` };
+  }
+
+  if (buffer.length > 1.5 * 1024 * 1024) {
+    const fieldLabel = fieldName.toLowerCase();
+    return { error: `Ukuran ${fieldLabel} maksimal 1.5 MB.` };
+  }
+
+  const mimeType = match[1];
+  const isPng = mimeType === 'image/png' && buffer.length >= 8
+    && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isJpeg = mimeType === 'image/jpeg' && buffer.length >= 4
+    && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isWebp = mimeType === 'image/webp' && buffer.length >= 12
+    && buffer.subarray(0, 4).toString('ascii') === 'RIFF'
+    && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  if (!isPng && !isJpeg && !isWebp) {
+    return { error: `${fieldName} bukan gambar PNG, JPEG, atau WEBP yang valid.` };
+  }
+  return { buffer, mimeType };
+}
+
 app.post('/api/public/guests', (req, res) => {
+  const burst = getPublicBurstRecord(req);
+  if (burst.count > publicBurstLimit) {
+    res.set('Retry-After', String(Math.ceil((publicBurstWindowMs - (Date.now() - burst.windowStart)) / 1000)));
+    return res.status(429).json({
+      error: 'Kiriman terlalu cepat. Tunggu beberapa saat sebelum mengisi tamu berikutnya.'
+    });
+  }
   const guest = req.body || {};
   const requiredFields = [
     'nik',
@@ -891,6 +951,27 @@ app.post('/api/public/guests', (req, res) => {
     });
   }
 
+  const nik = guest.nik.trim();
+  if (!/^\d{16}$/.test(nik)) {
+    return res.status(400).json({ error: 'NIK harus tepat 16 digit angka.' });
+  }
+
+  const phoneDigits = guest.no_hp.replace(/\D/g, '');
+  if (!/^\d{8,15}$/.test(phoneDigits)) {
+    return res.status(400).json({ error: 'Nomor HP harus terdiri dari 8 sampai 15 digit angka.' });
+  }
+
+  const photoImage = parseSafeImageData(guest.foto_base64, 'Foto');
+  if (photoImage.error) return res.status(400).json({ error: photoImage.error });
+
+  const signatureImage = parseSafeImageData(guest.ttd_base64, 'Tanda tangan');
+  if (signatureImage.error) return res.status(400).json({ error: signatureImage.error });
+
+  const photoSize = photoImage.buffer.length;
+  if (photoSize < 10 * 1024) {
+    return res.status(400).json({ error: 'Ukuran foto tidak wajar. Gunakan hasil jepretan kamera yang jelas.' });
+  }
+
   const insertPurposeIfMissing = db.prepare(`
     INSERT OR IGNORE INTO purposes (nama_keperluan)
     SELECT @purpose WHERE NOT EXISTS (
@@ -907,9 +988,9 @@ app.post('/api/public/guests', (req, res) => {
     )
   `);
   const guestData = {
-    nik: guest.nik.trim(),
+    nik,
     nama_lengkap: guest.nama_lengkap.trim(),
-    no_hp: guest.no_hp.trim(),
+    no_hp: phoneDigits,
     email: typeof guest.email === 'string' ? guest.email.trim() : '',
     instansi: typeof guest.instansi === 'string' && guest.instansi.trim()
       ? guest.instansi.trim()
@@ -927,12 +1008,28 @@ app.post('/api/public/guests', (req, res) => {
       : 1
   };
   const saveGuest = db.transaction(() => {
+    const today = jakartaDate();
+    const duplicate = db.prepare("SELECT 1 FROM guests WHERE nik = ? AND date(waktu_masuk, '+7 hours') = ? LIMIT 1")
+      .get(guestData.nik, today);
+    if (duplicate) {
+      const duplicateError = new Error('NIK ini sudah tercatat mengisi buku tamu hari ini. Satu NIK hanya dapat mengisi 1 kali dalam sehari.');
+      duplicateError.statusCode = 409;
+      throw duplicateError;
+    }
+
     insertPurposeIfMissing.run({ purpose: guestData.keperluan });
     return insertGuest.run(guestData);
   });
-  const result = saveGuest();
-
-  res.status(201).json({ id: result.lastInsertRowid, message: 'Data tamu berhasil disimpan.' });
+  try {
+    const result = saveGuest();
+    res.status(201).json({ id: result.lastInsertRowid, message: 'Data tamu berhasil disimpan.' });
+  } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({ error: error.message });
+    }
+    console.error('Gagal menyimpan tamu:', error);
+    return res.status(500).json({ error: 'Data tamu gagal disimpan.' });
+  }
 });
 
 app.listen(port, '0.0.0.0', () => {

@@ -68,6 +68,9 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
   CREATE INDEX IF NOT EXISTS idx_audit_logs_admin_username ON audit_logs(admin_username);
+  CREATE INDEX IF NOT EXISTS idx_guests_nik ON guests(nik);
+  CREATE INDEX IF NOT EXISTS idx_guests_waktu_masuk ON guests(waktu_masuk);
+  CREATE INDEX IF NOT EXISTS idx_guests_nik_waktu ON guests(nik, waktu_masuk);
 `);
 
 const adminColumns = new Set(db.prepare('PRAGMA table_info(admins)').all().map(({ name }) => name));

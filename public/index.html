@@ -305,7 +305,7 @@
                             NOMOR HANDPHONE <span class="text-orange-600">*</span>
                         </label>
                         <div class="relative group">
-                            <input type="tel" id="telepon" name="telepon" required
+                            <input type="tel" id="telepon" name="telepon" inputmode="numeric" maxlength="15" pattern="[0-9]{8,15}" required
                                 class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
                                 placeholder="08xxxxxxxxxx">
                             <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
@@ -578,6 +578,7 @@
             let cameraState = 'idle'; // 'idle' | 'streaming' | 'captured'
             let mediaStream = null;
             let capturedPhotoData = null;
+            let faceApiLoadingPromise = null;
             let schoolName = '';
 
             let hasSigned = false;
@@ -585,6 +586,7 @@
             let signatureCanvasHasInk = false;
             let savedSignatureData = null;
             let signatureModalCloseTimer = null;
+            let notificationModalMode = 'success';
 
             // ==========================================
             // 2. REFERENSI ELEMEN DOM
@@ -708,12 +710,60 @@
                     btnCameraText.textContent = 'Ambil Foto Sekarang';
                     btnCameraAction.className = 'btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center gap-2 cursor-pointer';
                 } catch (err) {
-                    // Fallback simulasi foto apabila webcam tidak diizinkan/tersedia
-                    simulatePhotoCapture();
+                    cameraState = 'idle';
+                    webcamVideo.classList.add('hidden');
+                    cameraPlaceholder.classList.remove('hidden');
+                    showToast('Kamera tidak dapat diakses atau tidak tersedia. Izinkan akses kamera lalu coba kembali.', 'warning');
+                    btnCameraText.textContent = 'Mulai Kamera';
                 }
             }
 
-            function capturePhoto() {
+            async function loadFaceApiFallback() {
+                if (window.faceapi) return window.faceapi;
+                if (!faceApiLoadingPromise) {
+                    faceApiLoadingPromise = new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js';
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error('Model deteksi wajah tidak dapat dimuat.'));
+                        document.head.appendChild(script);
+                    }).then(async () => {
+                        await window.faceapi.nets.tinyFaceDetector.loadFromUri(
+                            'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'
+                        );
+                        return window.faceapi;
+                    });
+                }
+                return faceApiLoadingPromise;
+            }
+
+            async function hasDetectedFace(tempCanvas) {
+                if ('FaceDetector' in window) {
+                    try {
+                        const detector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+                        const faces = await detector.detect(tempCanvas);
+                        if (faces.length > 0) return true;
+                    } catch (_) {
+                        // Gunakan model fallback bila FaceDetector API gagal.
+                    }
+                }
+
+                try {
+                    const faceApi = await loadFaceApiFallback();
+                    const faces = await faceApi.detectAllFaces(
+                        tempCanvas,
+                        new faceApi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
+                    );
+                    return faces.length > 0;
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            async function capturePhoto() {
+                btnCameraAction.disabled = true;
+                btnCameraText.textContent = 'Memeriksa wajah...';
+
                 const tempCanvas = document.createElement('canvas');
                 tempCanvas.width = webcamVideo.videoWidth || 640;
                 tempCanvas.height = webcamVideo.videoHeight || 480;
@@ -723,42 +773,22 @@
                 tempCtx.scale(-1, 1);
                 tempCtx.drawImage(webcamVideo, 0, 0, tempCanvas.width, tempCanvas.height);
 
+                const faceResult = await hasDetectedFace(tempCanvas);
+                btnCameraAction.disabled = false;
+
+                if (faceResult !== true) {
+                    if (faceResult === null) {
+                        showToast('Pemeriksaan wajah belum tersedia. Aktifkan koneksi internet agar model wajah dapat dimuat lalu ambil ulang.', 'warning');
+                    } else {
+                        showToast('Wajah tidak terdeteksi pada foto. Pastikan wajah terlihat jelas di kamera lalu ambil ulang.', 'warning');
+                    }
+                    btnCameraText.textContent = 'Ambil Foto Sekarang';
+                    return;
+                }
+
                 capturedPhotoData = tempCanvas.toDataURL('image/jpeg', 0.85);
                 stopMediaStream();
-
                 applyCapturedPhotoUI();
-            }
-
-            function simulatePhotoCapture() {
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = 480;
-                tempCanvas.height = 360;
-                const tCtx = tempCanvas.getContext('2d');
-
-                const grad = tCtx.createLinearGradient(0, 0, 480, 360);
-                grad.addColorStop(0, '#ffedd5');
-                grad.addColorStop(1, '#fed7aa');
-                tCtx.fillStyle = grad;
-                tCtx.fillRect(0, 0, 480, 360);
-
-                // Avatar Siluet Modern Nuansa Oranye
-                tCtx.fillStyle = '#ea580c';
-                tCtx.beginPath();
-                tCtx.arc(240, 135, 50, 0, Math.PI * 2);
-                tCtx.fill();
-
-                tCtx.beginPath();
-                tCtx.arc(240, 295, 92, Math.PI, 0);
-                tCtx.fill();
-
-                tCtx.fillStyle = '#9a3412';
-                tCtx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
-                tCtx.textAlign = 'center';
-                tCtx.fillText('FOTO TAMU TERVERIFIKASI (MODE SIMULASI)', 240, 336);
-
-                capturedPhotoData = tempCanvas.toDataURL('image/png');
-                applyCapturedPhotoUI();
-                showToast('Kamera perangkat tidak terdeteksi, menggunakan mode simulasi foto tamu.', 'success');
             }
 
             function applyCapturedPhotoUI() {
@@ -986,7 +1016,9 @@
                 updateSubmitButtonState();
             });
             document.getElementById('telepon').addEventListener('input', function() {
-                this.value = this.value.replace(/[^0-9+]/g, '');
+                this.value = this.value.replace(/[^0-9]/g, '').slice(0, 15);
+                updateRequiredFieldHighlight(this);
+                updateSubmitButtonState();
             });
 
             // ==========================================
@@ -1002,7 +1034,20 @@
                 })[character]);
             }
 
+            function showServerErrorModal(message) {
+                window.clearInterval(successCountdownTimer);
+                notificationModalMode = 'error';
+                modalIconContainer.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-4 bg-red-50 text-red-600 border border-red-200';
+                modalIconContainer.innerHTML = `<i data-lucide="circle-x" class="w-9 h-9"></i>`;
+                modalTitle.textContent = 'Pengajuan Ditolak';
+                modalBody.innerHTML = `<p class="font-semibold text-slate-700">${escapeHtml(message)}</p>`;
+                btnCloseModal.textContent = 'Kembali Mengisi';
+                notificationModal.classList.remove('hidden');
+                lucide.createIcons({ nodes: [notificationModal] });
+            }
+
             function showSuccessModal(guest) {
+                notificationModalMode = 'success';
                 modalIconContainer.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-4 bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-500/30';
                 modalIconContainer.innerHTML = `<i data-lucide="check-circle-2" class="w-9 h-9"></i>`;
                 modalTitle.textContent = 'Buku Tamu Tersimpan!';
@@ -1037,12 +1082,56 @@
                 resetEntireForm();
             }
 
-            btnCloseModal.addEventListener('click', finishSuccessReset);
+            btnCloseModal.addEventListener('click', () => {
+                if (notificationModalMode === 'error') {
+                    notificationModal.classList.add('hidden');
+                    notificationModalMode = 'success';
+                    return;
+                }
+                finishSuccessReset();
+            });
 
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
 
                 if (!validateRequiredFields()) return;
+
+                const nikValue = document.getElementById('nik').value.trim();
+                if (!/^\d{16}$/.test(nikValue)) {
+                    showServerErrorModal('NIK harus tepat 16 digit angka.');
+                    return;
+                }
+
+                const phoneValue = document.getElementById('telepon').value.replace(/\D/g, '');
+                if (!/^\d{8,15}$/.test(phoneValue)) {
+                    showServerErrorModal('Nomor HP harus terdiri dari 8 sampai 15 digit angka.');
+                    return;
+                }
+
+                function validateImagePayload(value, label) {
+                    const match = typeof value === 'string'
+                        ? value.match(/^data:image\/(png|jpeg|webp);base64,(.*)$/)
+                        : null;
+                    if (!match) return `${label} harus menggunakan format PNG, JPEG, atau WEBP yang valid.`;
+                    try {
+                        const bytes = atob(match[2]).length;
+                        if (bytes > 1.5 * 1024 * 1024) return `Ukuran ${label.toLowerCase()} maksimal 1.5 MB.`;
+                    } catch (_) {
+                        return `${label} tidak valid atau formatnya rusak.`;
+                    }
+                    return null;
+                }
+
+                const photoImageError = validateImagePayload(capturedPhotoData, 'Foto');
+                if (photoImageError) {
+                    showServerErrorModal(photoImageError);
+                    return;
+                }
+                const signatureImageError = validateImagePayload(savedSignatureData, 'Tanda tangan');
+                if (signatureImageError) {
+                    showServerErrorModal(signatureImageError);
+                    return;
+                }
 
                 let missingFields = [];
 
@@ -1108,7 +1197,7 @@
                     };
                     showSuccessModal(displayGuest);
                 } catch (error) {
-                    showToast(error.message || 'Tidak dapat terhubung ke server. Silakan coba kembali.', 'warning');
+                    showServerErrorModal(error.message || 'Tidak dapat terhubung ke server. Silakan coba kembali.');
                 } finally {
                     btnSubmit.disabled = false;
                     submitLabel.textContent = 'Simpan';
