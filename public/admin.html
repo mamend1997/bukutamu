@@ -149,11 +149,13 @@
                 <section data-view-section="guests" class="hidden space-y-5">
                     <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Rekap Buku Tamu</h2><p class="text-sm text-slate-500 mt-1">Cari, periksa, dan tindak lanjuti kunjungan.</p></div><div class="flex flex-wrap gap-2"><button id="exportButton" class="action-button bg-emerald-700 hover:bg-emerald-800 text-white"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Export Excel</button><button id="printButton" class="action-button bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"><i data-lucide="printer" class="w-4 h-4"></i>Cetak Laporan</button></div></div>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.4fr)_repeat(3,minmax(140px,1fr))_auto] gap-3 items-end">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.4fr)_repeat(5,minmax(125px,1fr))_auto] gap-3 items-end">
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pencarian</span><span class="guest-search-wrap relative flex items-center"><i data-lucide="search" class="guest-search-icon w-4 h-4 text-slate-400 pointer-events-none"></i><input id="guestSearch" type="search" placeholder="Nama, NIK, instansi" class="field-input guest-search-input"></span></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Dari tanggal</span><input id="dateFrom" type="date" class="field-input"></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Sampai tanggal</span><input id="dateTo" type="date" class="field-input"></label>
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Bagian tujuan</span><select id="departmentFilter" class="field-input"><option value="">Semua bagian</option></select></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Jenis tamu</span><select id="guestTypeFilter" class="field-input"><option value="">Semua Jenis</option><option>Tamu Umum/Dinas</option><option>Orang Tua/Wali Siswa</option><option>Alumni</option><option>Kurir/Pengantar Barang/Dokumen</option><option>Tamu Undangan/Acara</option></select></label>
+                            <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Status</span><select id="guestStatusFilter" class="field-input"><option value="">Semua Status</option><option value="Berkunjung">Sedang Berkunjung</option><option value="Selesai">Selesai / Check-Out</option></select></label>
                             <button id="resetFilters" class="h-10 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600">Reset</button>
                         </div>
                     </div>
@@ -187,6 +189,7 @@
                     <form id="settingsForm" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
                         <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="building-2" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Identitas Instansi</h3><p class="text-xs text-slate-500">Teks sambutan halaman buku tamu.</p></div></div>
                         <label class="block"><span class="field-label">Nama instansi</span><input id="settingInstitution" required maxlength="120" class="field-input"></label>
+                        <label class="block"><span class="field-label">Jam layanan / catatan pengumuman</span><input id="settingServiceNote" maxlength="180" class="field-input" placeholder="Senin-Jumat, 07.00-15.30 WIB"><span class="mt-1 block text-[10px] text-slate-400">Ditampilkan ringkas pada portal publik. Kosongkan jika tidak ada pengumuman.</span></label>
                         <div>
                             <span class="field-label">Logo sekolah</span>
                             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -204,6 +207,14 @@
                         </div>
                         <div class="flex justify-end"><button class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="save" class="w-4 h-4"></i>Simpan Pengaturan</button></div>
                     </form>
+                    <form id="workHoursForm" class="bg-white border border-orange-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                        <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center"><i data-lucide="clock-3" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Jam Kerja Buku Tamu</h3><p class="text-xs text-slate-500">Pengisian publik ditutup otomatis di luar jadwal ini.</p></div></div>
+                        <label class="flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50/60 p-3"><input id="workHoursEnabled" type="checkbox" class="mt-0.5 h-4 w-4 accent-orange-600"><span><span class="block text-xs font-extrabold text-slate-800">Aktifkan pembatasan jam kerja</span><span class="mt-0.5 block text-[10px] text-slate-500">Nonaktif berarti portal menerima kunjungan 24 jam.</span></span></label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="block"><span class="field-label">Jam buka (WIB)</span><input id="workOpenTime" type="time" required class="field-input"></label><label class="block"><span class="field-label">Jam tutup (WIB)</span><input id="workCloseTime" type="time" required class="field-input"></label></div>
+                        <fieldset><legend class="field-label">Hari kerja</legend><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-700"><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="1" class="h-4 w-4 accent-orange-600">Senin</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="2" class="h-4 w-4 accent-orange-600">Selasa</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="3" class="h-4 w-4 accent-orange-600">Rabu</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="4" class="h-4 w-4 accent-orange-600">Kamis</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="5" class="h-4 w-4 accent-orange-600">Jumat</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="6" class="h-4 w-4 accent-orange-600">Sabtu</label><label class="flex items-center gap-2"><input type="checkbox" name="workDay" value="0" class="h-4 w-4 accent-orange-600">Minggu</label></div></fieldset>
+                        <label class="block"><span class="field-label">Pesan saat pengisian ditutup</span><textarea id="workClosedMessage" rows="3" maxlength="500" required class="field-input h-auto min-h-20 py-2.5 resize-y"></textarea></label>
+                        <div class="flex justify-end"><button class="action-button bg-orange-600 hover:bg-orange-700 text-white"><i data-lucide="save" class="w-4 h-4"></i>Simpan Jam Kerja</button></div>
+                    </form>
                     <form id="accountForm" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
                         <div class="flex items-center gap-3 pb-4 border-b border-slate-100"><span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center"><i data-lucide="user-round-cog" class="w-4 h-4"></i></span><div><h3 class="font-extrabold text-sm">Akun Administrator</h3><p class="text-xs text-slate-500">Konfirmasi password saat ini untuk menyimpan perubahan.</p></div></div>
                         <label class="block"><span class="field-label">Username baru</span><input id="accountUsername" required minlength="3" maxlength="32" autocomplete="username" class="field-input"></label>
@@ -216,6 +227,7 @@
                     </section>
                     <section id="backupRestorePanel" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
                         <div><h3 class="font-extrabold text-sm">Backup & Restore Database</h3><p class="text-xs text-slate-500">Unduh salinan SQLite aktif atau pulihkan database dari file .db.</p></div>
+                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs"><div><dt class="font-bold text-slate-500">Lokasi database aktif</dt><dd id="databasePath" class="mt-1 break-all text-slate-800">Memuat...</dd></div><div><dt class="font-bold text-slate-500">Ukuran file database</dt><dd id="databaseSize" class="mt-1 text-slate-800">Memuat...</dd></div><div><dt class="font-bold text-slate-500">Backup terakhir dari browser ini</dt><dd id="browserBackupTime" class="mt-1 text-slate-800">Belum pernah diunduh</dd></div><div><dt class="font-bold text-slate-500">Backup terakhir tercatat server</dt><dd id="serverBackupTime" class="mt-1 text-slate-800">Memuat...</dd></div></dl>
                         <div class="flex flex-wrap gap-2"><button id="downloadBackupButton" class="action-button bg-slate-900 hover:bg-slate-800 text-white"><i data-lucide="download" class="w-4 h-4"></i>Download Backup</button><input id="restoreDatabaseFile" type="file" accept=".db,application/vnd.sqlite3" class="hidden"><button id="restoreDatabaseButton" class="action-button border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"><i data-lucide="database-backup" class="w-4 h-4"></i>Restore Database</button></div>
                     </section>
                     <section id="auditLogPanel" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
@@ -326,6 +338,18 @@
             ? new Date(`${value.replace(' ', 'T')}Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
             : '-';
         const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+        const formatFileSize = (bytes) => {
+            if (!Number.isFinite(bytes) || bytes < 0) return '-';
+            if (bytes < 1024) return `${bytes} B`;
+            const units = ['KB', 'MB', 'GB', 'TB'];
+            let size = bytes / 1024;
+            let unitIndex = 0;
+            while (size >= 1024 && unitIndex < units.length - 1) {
+                size /= 1024;
+                unitIndex += 1;
+            }
+            return `${size.toFixed(1)} ${units[unitIndex]}`;
+        };
         const modal = (id, open) => {
             const element = document.getElementById(id);
             element.classList.toggle('hidden', !open);
@@ -449,10 +473,14 @@
             const from = document.getElementById('dateFrom').value;
             const to = document.getElementById('dateTo').value;
             const department = document.getElementById('departmentFilter').value;
+            const guestType = document.getElementById('guestTypeFilter').value;
+            const status = document.getElementById('guestStatusFilter').value;
             if (q) params.set('q', q);
             if (from) params.set('from', from);
             if (to) params.set('to', to);
             if (department) params.set('department', department);
+            if (guestType) params.set('jenis_tamu', guestType);
+            if (status) params.set('status', status);
             return params.toString();
         }
 
@@ -663,7 +691,29 @@
                 document.getElementById('settingInstitution').value = state.settings.nama_instansi || '';
                 renderSettingLogo(state.settings.logo_sekolah || '');
                 document.getElementById('accountUsername').value = me.admin.username;
-                await Promise.all([loadAccounts(), loadAuditLogs()]);
+                document.getElementById('settingServiceNote').value = state.settings.jam_layanan || '';
+                document.getElementById('workHoursEnabled').checked = state.settings.jam_kerja_aktif !== '0';
+                document.getElementById('workOpenTime').value = state.settings.jam_buka || '07:00';
+                document.getElementById('workCloseTime').value = state.settings.jam_tutup || '15:30';
+                document.getElementById('workClosedMessage').value = state.settings.pesan_luar_jam_kerja || 'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin–Jumat, 07.00–15.30 WIB). Silakan kembali pada jam operasional.';
+                const workDays = new Set(String(state.settings.hari_kerja || '1,2,3,4,5').split(','));
+                document.querySelectorAll('input[name="workDay"]').forEach((input) => { input.checked = workDays.has(input.value); });
+                await Promise.all([loadAccounts(), loadAuditLogs(), loadDatabaseStatus()]);
+            } catch (error) { toast(error.message, 'error'); }
+        }
+
+        async function loadDatabaseStatus() {
+            try {
+                const data = await api('/api/admin/database-status');
+                document.getElementById('databasePath').textContent = data.database_path || '-';
+                document.getElementById('databaseSize').textContent = formatFileSize(Number(data.size_bytes));
+                document.getElementById('serverBackupTime').textContent = data.last_backup ? formatDateTime(data.last_backup) : 'Belum ada backup tercatat';
+                let browserBackup = '';
+                try { browserBackup = window.localStorage.getItem('bukutamuLastBackupDownload') || ''; } catch (_) { }
+                const browserBackupDate = browserBackup ? new Date(browserBackup) : null;
+                document.getElementById('browserBackupTime').textContent = browserBackupDate && !Number.isNaN(browserBackupDate.getTime())
+                    ? browserBackupDate.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
+                    : 'Belum pernah diunduh pada browser ini';
             } catch (error) { toast(error.message, 'error'); }
         }
 
@@ -835,12 +885,14 @@
             clearTimeout(searchTimer);
             searchTimer = setTimeout(loadGuests, 250);
         });
-        ['dateFrom', 'dateTo', 'departmentFilter'].forEach((id) => document.getElementById(id).addEventListener('change', loadGuests));
+        ['dateFrom', 'dateTo', 'departmentFilter', 'guestTypeFilter', 'guestStatusFilter'].forEach((id) => document.getElementById(id).addEventListener('change', loadGuests));
         document.getElementById('resetFilters').addEventListener('click', () => {
             document.getElementById('guestSearch').value = '';
             document.getElementById('dateFrom').value = '';
             document.getElementById('dateTo').value = '';
             document.getElementById('departmentFilter').value = '';
+            document.getElementById('guestTypeFilter').value = '';
+            document.getElementById('guestStatusFilter').value = '';
             loadGuests();
         });
         document.getElementById('exportButton').addEventListener('click', exportGuests);
@@ -1032,13 +1084,33 @@
                     method: 'PUT',
                     body: JSON.stringify({
                         nama_instansi: document.getElementById('settingInstitution').value.trim(),
-                        logo_sekolah: state.logoData
+                        logo_sekolah: state.logoData,
+                        jam_layanan: document.getElementById('settingServiceNote').value.trim()
                     })
                 });
                 state.settings = result.settings;
                 renderSettingLogo(state.settings.logo_sekolah || '');
                 window.setSchoolFavicon(state.settings.logo_sekolah || '');
                 toast('Pengaturan berhasil disimpan.');
+            } catch (error) { toast(error.message, 'error'); }
+        });
+        document.getElementById('workHoursForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const days = [...document.querySelectorAll('input[name="workDay"]:checked')].map((input) => Number(input.value));
+            try {
+                const result = await api('/api/admin/work-hours', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        jam_kerja_aktif: document.getElementById('workHoursEnabled').checked ? '1' : '0',
+                        jam_buka: document.getElementById('workOpenTime').value,
+                        jam_tutup: document.getElementById('workCloseTime').value,
+                        hari_kerja: days,
+                        pesan_luar_jam_kerja: document.getElementById('workClosedMessage').value.trim()
+                    })
+                });
+                state.settings = result.settings;
+                toast('Pengaturan jam kerja berhasil disimpan.');
+                await loadAuditLogs();
             } catch (error) { toast(error.message, 'error'); }
         });
         document.getElementById('settingLogoFile').addEventListener('change', (event) => {
@@ -1156,8 +1228,32 @@
         ['auditSearch', 'auditUsername', 'auditFrom', 'auditTo'].forEach((id) => {
             document.getElementById(id)?.addEventListener(id === 'auditSearch' || id === 'auditUsername' ? 'input' : 'change', loadAuditLogs);
         });
-        document.getElementById('downloadBackupButton').addEventListener('click', () => {
-            window.location.href = '/api/admin/backup';
+        document.getElementById('downloadBackupButton').addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/admin/backup', { credentials: 'same-origin' });
+                if (!response.ok) {
+                    const result = await response.json().catch(() => ({}));
+                    throw new Error(result.error || 'Backup database gagal dibuat.');
+                }
+                const blob = await response.blob();
+                const fileName = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/i)?.[1]
+                    || `backup-bukutamu-${new Date().toISOString().slice(0, 10)}.db`;
+                const objectUrl = URL.createObjectURL(blob);
+                const downloadLink = document.createElement('a');
+                downloadLink.href = objectUrl;
+                downloadLink.download = fileName;
+                document.body.append(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+                try { window.localStorage.setItem('bukutamuLastBackupDownload', new Date().toISOString()); } catch (_) { }
+                await loadDatabaseStatus();
+                await loadAuditLogs();
+                toast('Backup database berhasil diunduh.');
+            } catch (error) { toast(error.message, 'error'); }
+            finally { button.disabled = false; }
         });
         document.getElementById('restoreDatabaseButton').addEventListener('click', () => document.getElementById('restoreDatabaseFile').click());
         document.getElementById('restoreDatabaseFile').addEventListener('change', (event) => {

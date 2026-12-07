@@ -188,5 +188,21 @@ const insertSetting = db.prepare(
   'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
 );
 insertSetting.run('nama_instansi', 'SMKN 1 Ciamis');
+insertSetting.run('jam_layanan', 'Senin–Jumat, 07.00–15.30 WIB');
+insertSetting.run('jam_kerja_aktif', '1');
+insertSetting.run('jam_buka', '07:00');
+insertSetting.run('jam_tutup', '15:30');
+insertSetting.run('hari_kerja', '1,2,3,4,5');
+insertSetting.run('pesan_luar_jam_kerja', 'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin–Jumat, 07.00–15.30 WIB). Silakan kembali pada jam operasional.');
+db.prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?').run(
+  'Senin–Jumat, 07.00–15.30 WIB',
+  'jam_layanan',
+  'Senin-Jumat, 07.00-15.30 WIB'
+);
+db.prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?').run(
+  'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin–Jumat, 07.00–15.30 WIB). Silakan kembali pada jam operasional.',
+  'pesan_luar_jam_kerja',
+  'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin-Jumat, 07.00-15.30 WIB). Silakan kembali pada jam operasional.'
+);
 
 module.exports = db;

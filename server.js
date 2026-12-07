@@ -93,6 +93,44 @@ function dateOffset(dateString, days) {
   return date.toISOString().slice(0, 10);
 }
 
+function cekStatusJamKerja(settings, now = new Date()) {
+  if (settings.jam_kerja_aktif === '0') return { buka: true };
+
+  const dayNames = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const timeParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(now);
+  const parts = Object.fromEntries(timeParts.map(({ type, value }) => [type, value]));
+  const workDays = String(settings.hari_kerja ?? '1,2,3,4,5')
+    .split(',').filter((day) => day.trim() !== '')
+    .map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+  const toMinutes = (value) => {
+    const match = String(value || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const openMinutes = toMinutes(settings.jam_buka || '07:00');
+  const closeMinutes = toMinutes(settings.jam_tutup || '15:30');
+  const currentMinutes = Number(parts.hour) * 60 + Number(parts.minute);
+  const today = dayNames[parts.weekday];
+  const isOpen = workDays.includes(today)
+    && openMinutes !== null
+    && closeMinutes !== null
+    && openMinutes < closeMinutes
+    && currentMinutes >= openMinutes
+    && currentMinutes < closeMinutes;
+
+  return isOpen
+    ? { buka: true }
+    : {
+        buka: false,
+          pesan: settings.pesan_luar_jam_kerja || 'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin–Jumat, 07.00–15.30 WIB). Silakan kembali pada jam operasional.'
+      };
+}
+
 function adminSettings() {
   return Object.fromEntries(
     db.prepare('SELECT key, value FROM settings').all().map(({ key, value }) => [key, value])
@@ -326,6 +364,8 @@ app.get('/api/admin/guests', (req, res) => {
   const from = typeof req.query.from === 'string' ? req.query.from : '';
   const to = typeof req.query.to === 'string' ? req.query.to : '';
   const department = typeof req.query.department === 'string' ? req.query.department : '';
+  const guestType = typeof req.query.jenis_tamu === 'string' ? req.query.jenis_tamu : '';
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
 
   if (query) {
     clauses.push('(nama_lengkap LIKE @query OR nik LIKE @query OR instansi LIKE @query)');
@@ -342,6 +382,14 @@ app.get('/api/admin/guests', (req, res) => {
   if (department) {
     clauses.push('bagian_tujuan LIKE @department');
     params.department = `%${department}%`;
+  }
+  if (guestType) {
+    clauses.push('jenis_tamu = @guestType');
+    params.guestType = guestType;
+  }
+  if (status === 'Berkunjung' || status === 'Selesai') {
+    clauses.push('status = @status');
+    params.status = status;
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -561,7 +609,11 @@ app.get('/api/admin/settings', requireSuperAdmin, (req, res) => {
 app.put('/api/admin/settings', requireSuperAdmin, (req, res) => {
   const namaInstansi = typeof req.body?.nama_instansi === 'string' ? req.body.nama_instansi.trim() : '';
   const logo = req.body?.logo_sekolah;
+  const serviceNote = req.body?.jam_layanan;
   if (!namaInstansi) return res.status(400).json({ error: 'Nama instansi wajib diisi.' });
+  if (serviceNote !== undefined && (typeof serviceNote !== 'string' || serviceNote.length > 180)) {
+    return res.status(400).json({ error: 'Catatan jam layanan maksimal 180 karakter.' });
+  }
   if (logo !== undefined && typeof logo !== 'string') {
     return res.status(400).json({ error: 'Format logo tidak valid.' });
   }
@@ -579,10 +631,49 @@ app.put('/api/admin/settings', requireSuperAdmin, (req, res) => {
       db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
         .run('logo_sekolah', logo);
     }
+    if (typeof serviceNote === 'string') {
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+        .run('jam_layanan', serviceNote.trim());
+    }
   });
   saveSettings();
-  logAudit(req, 'settings_update', `Memperbarui identitas instansi: ${namaInstansi}.`);
+  logAudit(req, 'settings_update', `Memperbarui identitas instansi: ${namaInstansi} dan informasi jam layanan.`);
   res.json({ settings: adminSettings() });
+});
+
+app.put('/api/admin/work-hours', requireSuperAdmin, (req, res) => {
+  const enabled = String(req.body?.jam_kerja_aktif ?? '');
+  const openTime = typeof req.body?.jam_buka === 'string' ? req.body.jam_buka : '';
+  const closeTime = typeof req.body?.jam_tutup === 'string' ? req.body.jam_tutup : '';
+  const days = req.body?.hari_kerja;
+  const message = typeof req.body?.pesan_luar_jam_kerja === 'string'
+    ? req.body.pesan_luar_jam_kerja.trim()
+    : '';
+  const validTime = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!['0', '1'].includes(enabled)) return res.status(400).json({ error: 'Status pembatasan jam kerja tidak valid.' });
+  if (!validTime(openTime) || !validTime(closeTime) || openTime >= closeTime) {
+    return res.status(400).json({ error: 'Jam buka dan tutup harus valid, dan jam tutup harus setelah jam buka.' });
+  }
+  if (!Array.isArray(days) || days.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6)) {
+    return res.status(400).json({ error: 'Pilih hari kerja yang valid.' });
+  }
+  if (message.length > 500) return res.status(400).json({ error: 'Pesan luar jam kerja maksimal 500 karakter.' });
+
+  const workDays = [...new Set(days.map(Number))].sort((left, right) => left - right).join(',');
+  const settingsToSave = {
+    jam_kerja_aktif: enabled,
+    jam_buka: openTime,
+    jam_tutup: closeTime,
+    hari_kerja: workDays,
+    pesan_luar_jam_kerja: message || 'Pengisian buku tamu digital hanya dilayani pada jam kerja (Senin–Jumat, 07.00–15.30 WIB). Silakan kembali pada jam operasional.'
+  };
+  db.transaction(() => {
+    const saveSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    for (const [key, value] of Object.entries(settingsToSave)) saveSetting.run(key, value);
+  })();
+  logAudit(req, 'work_hours_update', `Jam kerja ${enabled === '1' ? 'aktif' : 'nonaktif'}: ${openTime}-${closeTime}, hari ${workDays || 'tidak ada'}.`);
+  const settings = adminSettings();
+  res.json({ settings, jam_kerja: cekStatusJamKerja(settings) });
 });
 
 app.put('/api/admin/account', async (req, res) => {
@@ -726,6 +817,28 @@ app.get('/api/admin/backup', requireSuperAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/database-status', requireSuperAdmin, (req, res) => {
+  const databasePath = path.resolve(process.env.DB_PATH || './data/bukutamu.db');
+  try {
+    const databaseStats = fs.statSync(databasePath);
+    const lastBackup = db.prepare(`
+      SELECT created_at
+      FROM audit_logs
+      WHERE aksi = 'database_backup'
+      ORDER BY id DESC
+      LIMIT 1
+    `).get();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      database_path: databasePath,
+      size_bytes: databaseStats.size,
+      last_backup: lastBackup?.created_at || null
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Status database tidak dapat dibaca.' });
+  }
+});
+
 const uploadRestoreDatabase = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 100 * 1024 * 1024, files: 1 },
@@ -839,11 +952,12 @@ app.get('/api/public/init', (req, res) => {
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
   const settings = adminSettings();
+  const jamKerja = cekStatusJamKerja(settings);
   const departments = db.prepare(
     'SELECT id, nama_bagian, nama_pejabat FROM departments WHERE is_active = 1 ORDER BY id'
   ).all();
 
-  res.json({ settings, departments });
+  res.json({ settings, departments, jam_kerja: jamKerja });
 });
 
 app.get('/api/public/departments', (req, res) => {
@@ -860,6 +974,34 @@ app.get('/api/public/purposes', (req, res) => {
     FROM purposes WHERE is_active = 1 ORDER BY nama_keperluan COLLATE NOCASE
   `).all();
   res.json({ purposes });
+});
+
+app.get('/api/public/guests/lookup', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const rawQuery = [req.query.q, req.query.nik, req.query.nama]
+    .find((value) => typeof value === 'string' && value.trim() !== '');
+  const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+  const isNumericQuery = /^\d+$/.test(query);
+  if ((isNumericQuery && query.length < 4) || (!isNumericQuery && query.length < 3)) {
+    return res.json([]);
+  }
+
+  const escapedQuery = query.replace(/[\\%_]/g, '\\$&');
+  const guests = db.prepare(`
+    WITH latest_guests AS (
+      SELECT nik, nama_lengkap, no_hp, email, instansi, kota_instansi, waktu_masuk,
+        ROW_NUMBER() OVER (PARTITION BY nik ORDER BY id DESC) AS row_number
+      FROM guests
+    )
+    SELECT nik, nama_lengkap, no_hp, email, instansi, kota_instansi, waktu_masuk AS tanggal
+    FROM latest_guests
+    WHERE row_number = 1
+      AND (nik LIKE @pattern ESCAPE '\\' OR LOWER(nama_lengkap) LIKE LOWER(@pattern) ESCAPE '\\')
+    ORDER BY datetime(waktu_masuk) DESC
+    LIMIT 8
+  `).all({ pattern: `%${escapedQuery}%` });
+
+  res.json(guests);
 });
 
 const publicBurstWindowMs = 15 * 1000;
@@ -916,6 +1058,9 @@ function parseSafeImageData(value, fieldName) {
 }
 
 app.post('/api/public/guests', (req, res) => {
+  const jamKerja = cekStatusJamKerja(adminSettings());
+  if (!jamKerja.buka) return res.status(403).json({ error: jamKerja.pesan });
+
   const burst = getPublicBurstRecord(req);
   if (burst.count > publicBurstLimit) {
     res.set('Retry-After', String(Math.ceil((publicBurstWindowMs - (Date.now() - burst.windowStart)) / 1000)));
