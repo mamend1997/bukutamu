@@ -114,6 +114,75 @@
         .signature-action:hover { transform: scale(1.03); }
         .signature-action:active { transform: scale(0.97); }
 
+        @media (min-width: 1280px) {
+            body { overflow-x: hidden; }
+            #guestbookForm { min-height: 0; }
+            #guestbookForm > .grid {
+                align-items: stretch;
+                min-height: 390px;
+            }
+            #guestbookForm > .grid > div {
+                min-height: 390px;
+                padding: 12px;
+            }
+            #guestbookForm > .grid > div > div:not(:first-child):not(#cameraBox):not(#signatureBox) {
+                margin-top: 7px;
+            }
+            #guestbookForm .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+                --tw-space-y-reverse: 0;
+                margin-top: 7px;
+            }
+            #guestbookForm label { margin-bottom: 4px; font-size: 10.5px; }
+            #guestbookForm input:not([type="number"]),
+            #guestbookForm select {
+                height: 36px;
+                font-size: 12px;
+                border-radius: 9px;
+            }
+            #jumlahOrang,
+            #jumlahOrang + .btn-zoom,
+            #minusJumlah,
+            #plusJumlah {
+                height: 36px;
+            }
+            #guestbookForm .grid.grid-cols-\[44px_1fr_44px\] { height: 36px; }
+            #cameraBox, #signatureBox {
+                min-height: 0;
+                height: auto;
+                flex: 1 1 auto;
+                margin-top: 0;
+                padding: 12px;
+            }
+            #cameraPlaceholder .w-16,
+            #signaturePlaceholder .w-16 {
+                width: 48px;
+                height: 48px;
+                margin-bottom: 8px;
+            }
+            #cameraPlaceholder .py-3\.5,
+            #signaturePlaceholder .py-3\.5 { padding-top: 8px; padding-bottom: 8px; }
+            #btnCameraAction, #btnSignatureAction {
+                height: 40px;
+                margin-top: 10px;
+            }
+            #btnSubmit {
+                width: auto;
+                min-width: 180px;
+                padding: 10px 24px;
+                height: 42px;
+                border-radius: 12px;
+            }
+        }
+
+        @media (min-width: 1280px) and (max-height: 780px) {
+            body { padding-top: 8px; padding-bottom: 8px; }
+            #schoolLogoImage, #defaultSchoolLogo { width: 52px; height: 52px; }
+            header h1 { font-size: 22px; }
+            #welcomeSubtitle { font-size: 13px; margin-top: 2px; }
+            #guestbookForm > .grid { min-height: 370px; }
+            #guestbookForm > .grid > div { min-height: 370px; }
+        }
+
         /* Pola Geometris Halus Header */
         .header-pattern {
             background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 1.5px),
@@ -139,16 +208,16 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex items-center justify-center p-4 sm:p-6 md:p-8 text-slate-700 antialiased selection:bg-orange-200 selection:text-orange-900">
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-5 lg:p-3 xl:p-3 text-slate-700 antialiased selection:bg-orange-200 selection:text-orange-900">
 
     <!-- Toast Notification Modern (Pojok Kanan Atas) -->
     <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none max-w-sm w-full"></div>
 
     <!-- Container Utama -->
-    <main class="w-full max-w-[1400px] bg-white/95 backdrop-blur-md rounded-3xl shadow-[0_20px_60px_-15px_rgba(234,88,12,0.16)] overflow-hidden border border-orange-100/80 relative">
+    <main class="w-full max-w-[1380px] bg-white/95 backdrop-blur-md rounded-2xl shadow-[0_20px_60px_-15px_rgba(234,88,12,0.16)] overflow-hidden border border-orange-100/80 relative">
         
         <!-- Header Banner Modern Nuansa Oranye -->
-        <header class="relative bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 px-6 py-8 md:py-10 md:px-12 text-white overflow-hidden">
+        <header class="relative bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 px-5 py-4 md:py-5 md:px-10 text-white overflow-hidden">
             <!-- Overlay Pola Geometris & Dekorasi Cahaya -->
             <div class="absolute inset-0 header-pattern opacity-80 pointer-events-none"></div>
             <div class="absolute -top-24 -right-24 w-72 h-72 bg-amber-300/25 rounded-full blur-3xl pointer-events-none"></div>
@@ -194,10 +263,10 @@
         </header>
 
         <!-- Form Area -->
-        <form id="guestbookForm" class="p-6 sm:p-8 md:px-11 md:py-10" novalidate>
+        <form id="guestbookForm" class="p-4 sm:p-6 md:px-7 md:py-5 lg:px-5 lg:py-4" novalidate>
             
             <!-- Grid 4 Kolom Responsif -->
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 lg:gap-7">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-3 xl:gap-3">
                 
                 <!-- KOLOM 1: Identitas Pribadi -->
                 <div class="flex flex-col space-y-5 bg-orange-50/40 p-5 rounded-2xl border border-orange-100/80">
@@ -325,7 +394,7 @@
                         <label for="jumlahOrang" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
                             JUMLAH ORANG <span class="text-orange-600">*</span>
                         </label>
-                        <div class="grid grid-cols-[44px_1fr_44px] h-11 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                        <div class="grid grid-cols-[44px_1fr_44px] h-9 lg:h-9 rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <button type="button" id="minusJumlah" class="btn-zoom bg-orange-50 text-orange-700 font-extrabold" aria-label="Kurangi jumlah orang">-</button>
                             <input type="number" id="jumlahOrang" name="jumlahOrang" min="1" value="1" required
                                 class="h-full min-w-0 text-center text-sm font-bold text-slate-800 border-x border-slate-200 outline-none focus:ring-2 focus:ring-inset focus:ring-orange-500">
@@ -447,15 +516,15 @@
             </div>
 
             <!-- Baris Bawah: Catatan & Tombol Simpan -->
-            <div class="mt-8 pt-6 border-t border-slate-100 flex flex-col gap-5">
-                <div class="flex items-center gap-2.5 text-[13px] italic text-slate-600 bg-orange-50/70 px-4 py-3 rounded-xl border border-orange-100">
+            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-[12px] italic text-slate-600 bg-orange-50/70 px-3 py-2 rounded-xl border border-orange-100 lg:max-w-xl">
                     <i data-lucide="info" class="w-4 h-4 text-orange-500 shrink-0 not-italic"></i>
                     <p><span class="font-bold text-slate-800 not-italic">CATATAN :</span> Semua kolom yang bertanda <span class="text-orange-600 font-extrabold not-italic">*</span> wajib diisi.</p>
                 </div>
 
                 <!-- Tombol Simpan Full Width dengan Smooth Zoom-In -->
                 <button type="submit" id="btnSubmit"
-                    class="btn-zoom w-full h-13 py-3.5 bg-gradient-to-r from-orange-400 via-amber-500 to-orange-500 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2.5 cursor-pointer tracking-wide">
+                    class="btn-zoom w-full lg:w-auto lg:min-w-[180px] px-6 py-2.5 bg-gradient-to-r from-orange-400 via-amber-500 to-orange-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2.5 cursor-pointer tracking-wide">
                     <i data-lucide="check-circle" class="w-5 h-5"></i>
                     <span>Simpan</span>
                 </button>
