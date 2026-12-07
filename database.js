@@ -92,10 +92,12 @@ if (!departmentColumns.has('nama_pejabat')) {
 
 const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admins').get().count;
 if (adminCount === 0) {
+  const adminUsername = (process.env.ADMIN_USERNAME || 'admin').trim();
+  const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
   db.prepare(`
     INSERT INTO admins (username, password_hash, nama_lengkap, role)
     VALUES (?, ?, ?, ?)
-  `).run('admin', bcrypt.hashSync('admin123', 10), 'Administrator', 'super_admin');
+  `).run(adminUsername, bcrypt.hashSync(adminPassword, 10), 'Administrator', 'super_admin');
 } else {
   db.prepare("UPDATE admins SET role = 'super_admin' WHERE username = 'admin'").run();
 }
