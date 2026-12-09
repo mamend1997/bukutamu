@@ -607,11 +607,12 @@
                         <i data-lucide="switch-camera" class="w-4 h-4"></i>
                         <span id="switchScanCameraLabel">Kamera Depan</span>
                     </button>
-                    <button type="button" id="rotateScanKtp"
+                    <button type="button" id="mirrorScanKtp"
                         class="h-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-100 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-                        title="Putar preview dan hasil scan 180 derajat">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                        <span id="rotateScanKtpLabel">Putar 180°</span>
+                        title="Cerminkan arah kiri-kanan preview dan hasil scan"
+                        aria-pressed="false">
+                        <i data-lucide="flip-horizontal-2" class="w-4 h-4"></i>
+                        <span id="mirrorScanKtpLabel">Mirror: Off</span>
                     </button>
                     <button type="button" id="captureScanKtp"
                         class="h-10 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
@@ -677,7 +678,7 @@
             let scanKtpStream = null;
             let scanKtpFacingMode = 'user';
             let scanKtpOcrRunning = false;
-            let scanKtpRotation = 0;
+            let scanKtpMirror = false;
             let selfieFacingMode = 'user';
 
             // ==========================================
@@ -735,8 +736,8 @@
             const closeScanKtpModalButton = document.getElementById('closeScanKtpModal');
             const switchScanCamera = document.getElementById('switchScanCamera');
             const switchScanCameraLabel = document.getElementById('switchScanCameraLabel');
-            const rotateScanKtp = document.getElementById('rotateScanKtp');
-            const rotateScanKtpLabel = document.getElementById('rotateScanKtpLabel');
+            const mirrorScanKtp = document.getElementById('mirrorScanKtp');
+            const mirrorScanKtpLabel = document.getElementById('mirrorScanKtpLabel');
             const captureScanKtp = document.getElementById('captureScanKtp');
             const scanKtpUpload = document.getElementById('scanKtpUpload');
             const scanKtpStatus = document.getElementById('scanKtpStatus');
@@ -924,10 +925,12 @@
                 scanKtpError.classList.toggle('hidden', !isError);
             }
 
-            function applyScanKtpRotation() {
-                scanKtpVideo.style.transform = 'scaleX(1) scaleY(1)';
+            function applyScanKtpMirror() {
+                scanKtpVideo.style.transform = scanKtpMirror ? 'scaleX(-1) scaleY(1)' : 'scaleX(1) scaleY(1)';
                 scanKtpVideo.style.scale = '1 1';
-                scanKtpVideo.style.rotate = `${scanKtpRotation}deg`;
+                scanKtpVideo.style.rotate = '0deg';
+                if (mirrorScanKtp) mirrorScanKtp.setAttribute('aria-pressed', String(scanKtpMirror));
+                if (mirrorScanKtpLabel) mirrorScanKtpLabel.textContent = scanKtpMirror ? 'Mirror: On' : 'Mirror: Off';
             }
 
             function stopScanKtpCamera() {
@@ -964,7 +967,7 @@
                 }
 
                 scanKtpVideo.srcObject = scanKtpStream;
-                applyScanKtpRotation();
+                applyScanKtpMirror();
                 await scanKtpVideo.play().catch(() => {});
                 scanKtpPlaceholder.classList.add('hidden');
                 scanKtpVideo.classList.remove('hidden');
@@ -974,9 +977,8 @@
             function openScanKtpModal() {
                 if (workHoursClosed) return;
                 scanKtpFacingMode = 'user';
-                scanKtpRotation = 0;
-                rotateScanKtpLabel.textContent = 'Putar 180°';
-                applyScanKtpRotation();
+                scanKtpMirror = false;
+                applyScanKtpMirror();
                 switchScanCameraLabel.textContent = 'Kamera Depan';
                 scanKtpModal.classList.remove('hidden');
                 setScanStatus('');
@@ -985,9 +987,8 @@
 
             function closeScanKtpModal() {
                 stopScanKtpCamera();
-                scanKtpRotation = 0;
-                applyScanKtpRotation();
-                if (rotateScanKtpLabel) rotateScanKtpLabel.textContent = 'Putar 180°';
+                scanKtpMirror = false;
+                applyScanKtpMirror();
                 scanKtpModal.classList.add('hidden');
                 scanKtpUpload.value = '';
             }
@@ -1127,13 +1128,12 @@
 
             btnScanKtp.addEventListener('click', openScanKtpModal);
             closeScanKtpModalButton.addEventListener('click', closeScanKtpModal);
-            rotateScanKtp.addEventListener('click', () => {
-                scanKtpRotation = scanKtpRotation === 0 ? 180 : 0;
-                applyScanKtpRotation();
-                rotateScanKtpLabel.textContent = scanKtpRotation === 180 ? 'Reset Arah' : 'Putar 180°';
-                setScanStatus(scanKtpRotation === 180
-                    ? 'Fallback 180° aktif untuk preview dan hasil scan.'
-                    : 'Orientasi preview dikembalikan normal.');
+            mirrorScanKtp.addEventListener('click', () => {
+                scanKtpMirror = !scanKtpMirror;
+                applyScanKtpMirror();
+                setScanStatus(scanKtpMirror
+                    ? 'Mirror aktif: preview dan hasil scan dicerminkan kiri-kanan.'
+                    : 'Mirror nonaktif: preview dan hasil scan arah normal.');
             });
             switchScanCamera.addEventListener('click', () => {
                 scanKtpFacingMode = scanKtpFacingMode === 'user' ? 'environment' : 'user';
@@ -1170,9 +1170,9 @@
                 const snapshotCtx = snapshot.getContext('2d', { willReadFrequently: true });
                 snapshotCtx.save();
                 snapshotCtx.setTransform(1, 0, 0, 1, 0, 0);
-                if (scanKtpRotation === 180) {
-                    snapshotCtx.translate(snapshot.width, snapshot.height);
-                    snapshotCtx.rotate(Math.PI);
+                if (scanKtpMirror) {
+                    snapshotCtx.translate(snapshot.width, 0);
+                    snapshotCtx.scale(-1, 1);
                 }
                 snapshotCtx.drawImage(scanKtpVideo, sx, sy, sw, sh, 0, 0, snapshot.width, snapshot.height);
                 snapshotCtx.restore();
