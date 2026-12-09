@@ -147,7 +147,7 @@
                 </section>
 
                 <section data-view-section="guests" class="hidden space-y-5">
-                    <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Rekap Buku Tamu</h2><p class="text-sm text-slate-500 mt-1">Cari, periksa, dan tindak lanjuti kunjungan.</p></div><div class="flex flex-wrap gap-2"><button id="exportButton" class="action-button bg-emerald-700 hover:bg-emerald-800 text-white"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Export Excel</button><button id="printButton" class="action-button bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"><i data-lucide="printer" class="w-4 h-4"></i>Cetak Laporan</button></div></div>
+                    <div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-extrabold">Rekap Buku Tamu</h2><p class="text-sm text-slate-500 mt-1">Cari, periksa, dan tindak lanjuti kunjungan.</p></div><div class="flex flex-wrap gap-2"><button id="deleteSelectedGuestsButton" type="button" disabled class="action-button bg-red-600 hover:bg-red-700 text-white disabled:cursor-not-allowed disabled:opacity-50"><i data-lucide="trash-2" class="w-4 h-4"></i><span>Hapus Terpilih (0)</span></button><button id="exportButton" class="action-button bg-emerald-700 hover:bg-emerald-800 text-white"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Export Excel</button><button id="printButton" class="action-button bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"><i data-lucide="printer" class="w-4 h-4"></i>Cetak Laporan</button></div></div>
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(210px,1.4fr)_repeat(5,minmax(125px,1fr))_auto] gap-3 items-end">
                             <label class="block"><span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Pencarian</span><span class="guest-search-wrap relative flex items-center"><i data-lucide="search" class="guest-search-icon w-4 h-4 text-slate-400 pointer-events-none"></i><input id="guestSearch" type="search" placeholder="Nama, NIK, instansi" class="field-input guest-search-input"></span></label>
@@ -161,7 +161,7 @@
                     </div>
                     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><p id="guestResultCount" class="text-xs font-bold text-slate-500">Memuat data...</p><span class="text-[10px] text-slate-400">Urutan terbaru</span></div>
-                        <div class="overflow-x-auto"><table class="min-w-[900px] w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3">Tamu</th><th class="px-4 py-3">Instansi</th><th class="px-4 py-3">Tujuan</th><th class="px-4 py-3">Waktu Masuk</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="guestTableBody" class="divide-y divide-slate-100"></tbody></table></div>
+                        <div class="overflow-x-auto"><table class="min-w-[900px] w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3"><div class="flex items-center gap-2"><input id="selectAllGuests" type="checkbox" aria-label="Pilih semua tamu" class="h-3.5 w-3.5 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer"><span>Pilih Semua</span></div></th><th class="px-4 py-3">Instansi</th><th class="px-4 py-3">Tujuan</th><th class="px-4 py-3">Waktu Masuk</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead><tbody id="guestTableBody" class="divide-y divide-slate-100"></tbody></table></div>
                     </div>
                 </section>
 
@@ -323,7 +323,7 @@
     <script>
         lucide.createIcons();
 
-        const state = { admin: null, chart: null, analyticsCharts: [], guests: [], departments: [], purposes: [], settings: {}, accounts: [], auditLogs: [], logoData: '', departmentImportRows: [], departmentImportBlankRows: [], departmentImportInvalidRows: [], departmentImportTotalRows: 0, selectedDepartmentIds: new Set(), confirmAction: null, departmentEditId: null, purposeEditId: null };
+        const state = { admin: null, chart: null, analyticsCharts: [], guests: [], departments: [], purposes: [], settings: {}, accounts: [], auditLogs: [], logoData: '', departmentImportRows: [], departmentImportBlankRows: [], departmentImportInvalidRows: [], departmentImportTotalRows: 0, selectedDepartmentIds: new Set(), selectedGuestIds: new Set(), confirmAction: null, departmentEditId: null, purposeEditId: null };
         const sectionTitles = {
             dashboard: 'Dashboard',
             guests: 'Rekap Buku Tamu',
@@ -485,6 +485,7 @@
         }
 
         async function loadGuests() {
+            state.selectedGuestIds = new Set();
             const tbody = document.getElementById('guestTableBody');
             setLoadingRow(tbody, 6);
             try {
@@ -499,9 +500,15 @@
             const tbody = document.getElementById('guestTableBody');
             const guests = state.guests;
             document.getElementById('guestResultCount').textContent = `${guests.length} data ditemukan`;
-            if (!guests.length) return setLoadingRow(tbody, 6, 'Tidak ada data yang cocok dengan filter.');
-            tbody.innerHTML = guests.map((guest) => `<tr class="hover:bg-slate-50/70">
-                <td class="px-5 py-3.5"><p class="font-extrabold text-slate-800">${esc(guest.nama_lengkap)}</p><p class="text-[10px] text-slate-400 mt-1">NIK ${esc(guest.nik)} · ${esc(guest.no_hp)}</p></td>
+            if (!guests.length) {
+                setLoadingRow(tbody, 6, 'Tidak ada data yang cocok dengan filter.');
+                updateGuestSelectionUI();
+                return;
+            }
+            tbody.innerHTML = guests.map((guest) => {
+                const selected = state.selectedGuestIds.has(String(guest.id));
+                return `<tr class="transition-colors duration-150 ${selected ? 'bg-orange-50/70 border-l-2 border-l-orange-400' : 'hover:bg-slate-50/70'}">
+                <td class="px-5 py-3.5"><div class="flex items-center gap-2"><input type="checkbox" data-guest-select="${guest.id}" aria-label="Pilih ${esc(guest.nama_lengkap)}" class="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer" ${selected ? 'checked' : ''}><div><p class="font-extrabold text-slate-800">${esc(guest.nama_lengkap)}</p><p class="text-[10px] text-slate-400 mt-1">NIK ${esc(guest.nik)} · ${esc(guest.no_hp)}</p></div></div></td>
                 <td class="px-4 py-3.5"><p class="font-semibold text-slate-700">${esc(guest.instansi || 'Umum / Pribadi')}</p><p class="text-[10px] text-slate-400 mt-1">${esc(guest.kota_instansi)}</p></td>
                 <td class="px-4 py-3.5"><p class="font-bold text-slate-700">${esc(guest.bagian_tujuan)}</p><p class="max-w-[200px] truncate text-[10px] text-slate-400 mt-1">${esc(guest.keperluan)}</p><span class="inline-flex mt-1 rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-extrabold text-orange-700">${esc(guest.jenis_tamu || 'Tamu Umum/Dinas')} · ${Number(guest.jumlah_orang || 1)} Orang</span></td>
                 <td class="px-4 py-3.5 whitespace-nowrap text-slate-600">${esc(formatDateTime(guest.waktu_masuk))}</td>
@@ -511,8 +518,25 @@
                     ${guest.status === 'Selesai' ? '' : `<button data-action="checkout" data-id="${guest.id}" class="icon-button w-8 h-8 rounded-lg text-emerald-700 hover:bg-emerald-50 flex items-center justify-center" title="Check-out"><i data-lucide="log-out" class="w-4 h-4"></i></button>`}
                     ${state.admin.role === 'super_admin' ? `<button data-action="delete-guest" data-id="${guest.id}" data-name="${esc(guest.nama_lengkap)}" class="icon-button w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
                 </div></td>
-            </tr>`).join('');
+            </tr>`;
+            }).join('');
             lucide.createIcons({ nodes: [tbody] });
+            updateGuestSelectionUI();
+        }
+
+        function updateGuestSelectionUI() {
+            const visibleIds = new Set(state.guests.map((guest) => String(guest.id)));
+            for (const id of state.selectedGuestIds) {
+                if (!visibleIds.has(id)) state.selectedGuestIds.delete(id);
+            }
+            const selectedCount = state.selectedGuestIds.size;
+            const selectAll = document.getElementById('selectAllGuests');
+            const bulkButton = document.getElementById('deleteSelectedGuestsButton');
+            selectAll.checked = state.guests.length > 0 && selectedCount === state.guests.length;
+            selectAll.indeterminate = selectedCount > 0 && selectedCount < state.guests.length;
+            bulkButton.disabled = selectedCount === 0;
+            bulkButton.querySelector('span').textContent = `Hapus Terpilih (${selectedCount})`;
+            bulkButton.classList.toggle('zoom-enter', selectedCount > 0);
         }
 
         async function loadDepartments() {
@@ -887,6 +911,12 @@
         });
         ['dateFrom', 'dateTo', 'departmentFilter', 'guestTypeFilter', 'guestStatusFilter'].forEach((id) => document.getElementById(id).addEventListener('change', loadGuests));
         document.getElementById('resetFilters').addEventListener('click', () => {
+            state.selectedGuestIds = new Set();
+            const selectAllGuests = document.getElementById('selectAllGuests');
+            if (selectAllGuests) {
+                selectAllGuests.checked = false;
+                selectAllGuests.indeterminate = false;
+            }
             document.getElementById('guestSearch').value = '';
             document.getElementById('dateFrom').value = '';
             document.getElementById('dateTo').value = '';
@@ -897,6 +927,39 @@
         });
         document.getElementById('exportButton').addEventListener('click', exportGuests);
         document.getElementById('printButton').addEventListener('click', printGuests);
+        document.getElementById('guestTableBody').addEventListener('change', (event) => {
+            const checkbox = event.target.closest('[data-guest-select]');
+            if (!checkbox) return;
+            const id = checkbox.dataset.guestSelect;
+            if (checkbox.checked) state.selectedGuestIds.add(String(id));
+            else state.selectedGuestIds.delete(String(id));
+            renderGuests();
+        });
+        document.getElementById('selectAllGuests').addEventListener('change', (event) => {
+            state.selectedGuestIds = event.target.checked
+                ? new Set(state.guests.map((guest) => String(guest.id)))
+                : new Set();
+            renderGuests();
+        });
+        document.getElementById('deleteSelectedGuestsButton').addEventListener('click', () => {
+            const ids = [...state.selectedGuestIds].map(Number);
+            if (!ids.length) return;
+            openConfirm(
+                'Hapus tamu terpilih?',
+                `${ids.length} data tamu akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`,
+                async () => {
+                    const result = await api('/api/admin/guests/bulk-delete', {
+                        method: 'POST',
+                        body: JSON.stringify({ ids })
+                    });
+                    state.selectedGuestIds = new Set();
+                    await loadGuests();
+                    loadDashboard();
+                    toast(`${result.deleted} data tamu berhasil dihapus${result.notFound ? `, ${result.notFound} tidak ditemukan` : ''}.`);
+                },
+                { confirmText: `Hapus ${ids.length} Data` }
+            );
+        });
         document.getElementById('guestTableBody').addEventListener('click', (event) => {
             const button = event.target.closest('[data-action]');
             if (!button) return;

@@ -423,6 +423,34 @@ app.patch('/api/admin/guests/:id/checkout', (req, res) => {
   res.json({ message: 'Tamu berhasil check-out.' });
 });
 
+app.post('/api/admin/guests/bulk-delete', requireAuth, requireSuperAdmin, (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  if (!ids.length) return res.status(400).json({ error: 'Daftar ID tamu tidak boleh kosong.' });
+  if (ids.length > 500) return res.status(400).json({ error: 'Jumlah data yang dihapus terlalu banyak.' });
+
+  const normalizedIds = ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0);
+  if (normalizedIds.length !== ids.length || new Set(normalizedIds).size !== normalizedIds.length) {
+    return res.status(400).json({ error: 'ID tamu harus berupa bilangan bulat positif dan tidak boleh duplikat.' });
+  }
+
+  const placeholders = normalizedIds.map(() => '?').join(',');
+  const selectedGuests = db.prepare(`SELECT id, nama_lengkap FROM guests WHERE id IN (${placeholders})`).all(normalizedIds);
+  const deleteGuests = db.prepare(`DELETE FROM guests WHERE id IN (${placeholders})`);
+
+  let deleted = 0;
+  try {
+    const transaction = db.transaction(() => deleteGuests.run(normalizedIds).changes);
+    deleted = transaction();
+  } catch (error) {
+    console.error('Gagal menghapus tamu massal:', error);
+    return res.status(500).json({ error: 'Data tamu gagal dihapus massal.' });
+  }
+
+  const notFound = normalizedIds.length - selectedGuests.length;
+  logAudit(req, 'guest_bulk_delete', `Menghapus ${deleted} data tamu massal: ${selectedGuests.map((guest) => guest.nama_lengkap).filter(Boolean).join(', ') || normalizedIds.join(', ')}.`);
+  res.json({ deleted, notFound, message: `${deleted} data tamu berhasil dihapus.` });
+});
+
 app.delete('/api/admin/guests/:id', requireSuperAdmin, (req, res) => {
   const guest = db.prepare('SELECT nama_lengkap FROM guests WHERE id = ?').get(req.params.id);
   const result = db.prepare('DELETE FROM guests WHERE id = ?').run(req.params.id);
