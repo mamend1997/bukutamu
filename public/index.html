@@ -13,6 +13,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- OCR browser untuk ekstraksi NIK dan Nama dari foto KTP -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -280,15 +282,21 @@
                         <label for="nik" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
                             NIK <span class="text-orange-600">*</span>
                         </label>
-                        <div class="relative group">
-                            <input type="text" id="nik" name="nik" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" required
-                                aria-autocomplete="list" aria-controls="nikLookupDropdown" aria-expanded="false"
-                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
-                                placeholder="16 digit NIK">
-                            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
-                                <i data-lucide="id-card" class="w-4 h-4"></i>
-                            </span>
-                            <div id="nikLookupDropdown" role="listbox" aria-label="Riwayat berdasarkan NIK" class="hidden absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto rounded-xl border border-orange-100 bg-white p-1.5 shadow-xl shadow-slate-900/10"></div>
+                        <div class="flex items-stretch gap-1.5">
+                            <div class="relative group min-w-0 flex-1">
+                                <input type="text" id="nik" name="nik" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" required
+                                    aria-autocomplete="list" aria-controls="nikLookupDropdown" aria-expanded="false"
+                                    class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
+                                    placeholder="16 digit NIK">
+                                <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
+                                    <i data-lucide="id-card" class="w-4 h-4"></i>
+                                </span>
+                                <div id="nikLookupDropdown" role="listbox" aria-label="Riwayat berdasarkan NIK" class="hidden absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto rounded-xl border border-orange-100 bg-white p-1.5 shadow-xl shadow-slate-900/10"></div>
+                            </div>
+                            <button type="button" id="btnScanKtp" title="Scan KTP (Isi NIK &amp; Nama otomatis)" aria-label="Scan KTP"
+                                class="w-10 h-11 shrink-0 flex items-center justify-center rounded-xl border border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-500 hover:text-white transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer">
+                                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                            </button>
                         </div>
                     </div>
 
@@ -464,6 +472,12 @@
 
                         <!-- State 2: Live Video Webcam -->
                         <video id="webcamVideo" autoplay playsinline class="hidden absolute inset-0 w-full h-full object-cover scale-x-[-1]"></video>
+                        <button type="button" id="switchSelfieCamera"
+                            class="hidden absolute top-3 left-3 z-20 h-9 rounded-lg border border-white/70 bg-slate-950/75 px-2.5 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer">
+                            <i data-lucide="switch-camera" class="w-3.5 h-3.5"></i>
+                            <span id="switchSelfieCameraLabel">Kamera Depan</span>
+                        </button>
+                        <p id="selfieCameraStatus" role="status" aria-live="polite" class="hidden absolute left-3 right-3 bottom-3 z-20 rounded-lg bg-slate-950/75 px-2.5 py-2 text-[10px] font-semibold text-white text-center"></p>
 
                         <!-- State 3: Hasil Foto (Canvas/Img) -->
                         <img id="photoPreview" alt="Hasil Foto Tamu" class="hidden absolute inset-0 w-full h-full object-cover" />
@@ -559,6 +573,59 @@
         </section>
     </div>
 
+    <!-- Modal Scan KTP -->
+    <div id="scanKtpModal" class="hidden fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4 flex items-center justify-center">
+        <section id="scanKtpCard" class="animate-zoom-in w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <header class="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-800">Scan KTP</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Posisikan KTP sejajar dalam bingkai.</p>
+                </div>
+                <button type="button" id="closeScanKtpModal" aria-label="Tutup Scan KTP"
+                    class="w-9 h-9 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-all">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </header>
+
+            <div class="p-4 sm:p-5">
+                <div class="relative aspect-[16/10] sm:aspect-[16/9] max-h-[360px] rounded-xl border-2 border-orange-300 bg-slate-950 overflow-hidden">
+                    <video id="scanKtpVideo" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+                    <div id="scanKtpPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+                        <i data-lucide="credit-card" class="w-10 h-10 mb-2"></i>
+                        <span class="text-xs font-semibold">Kamera belum dimulai</span>
+                    </div>
+                    <div class="absolute inset-[10%] border-2 border-dashed border-white/90 rounded-lg pointer-events-none">
+                        <span class="absolute left-1/2 -bottom-7 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-950/70 px-2 py-1 text-[10px] text-white">Area KTP</span>
+                    </div>
+                </div>
+
+                <canvas id="scanKtpCanvas" class="hidden"></canvas>
+
+                <div class="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" id="switchScanCamera"
+                        class="h-10 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 text-xs font-bold flex items-center justify-center gap-2 hover:bg-orange-100 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]">
+                        <i data-lucide="switch-camera" class="w-4 h-4"></i>
+                        <span id="switchScanCameraLabel">Kamera Depan</span>
+                    </button>
+                    <button type="button" id="captureScanKtp"
+                        class="h-10 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        Ambil &amp; Scan
+                    </button>
+                </div>
+
+                <label for="scanKtpUpload" class="mt-2 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-100 transition-all">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    Pilih Foto KTP
+                </label>
+                <input type="file" id="scanKtpUpload" accept="image/*" class="hidden">
+
+                <p id="scanKtpStatus" role="status" aria-live="polite" class="hidden mt-3 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-800"></p>
+                <p id="scanKtpError" role="alert" class="hidden mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"></p>
+            </div>
+        </section>
+    </div>
+
     <!-- Modal Notifikasi / Konfirmasi Berhasil (Zoom-In Modal) -->
     <div id="notificationModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-orange-100 animate-zoom-in">
@@ -601,6 +668,10 @@
             let savedSignatureData = null;
             let signatureModalCloseTimer = null;
             let notificationModalMode = 'success';
+            let scanKtpStream = null;
+            let scanKtpFacingMode = 'user';
+            let scanKtpOcrRunning = false;
+            let selfieFacingMode = 'user';
 
             // ==========================================
             // 2. REFERENSI ELEMEN DOM
@@ -622,6 +693,9 @@
             const btnCameraAction = document.getElementById('btnCameraAction');
             const btnCameraText = document.getElementById('btnCameraText');
             const cameraStatusTag = document.getElementById('cameraStatusTag');
+            const switchSelfieCamera = document.getElementById('switchSelfieCamera');
+            const switchSelfieCameraLabel = document.getElementById('switchSelfieCameraLabel');
+            const selfieCameraStatus = document.getElementById('selfieCameraStatus');
 
             // Elemen Tanda Tangan
             const signatureBox = document.getElementById('signatureBox');
@@ -644,6 +718,20 @@
             const modalTitle = document.getElementById('modalTitle');
             const modalBody = document.getElementById('modalBody');
             const btnCloseModal = document.getElementById('btnCloseModal');
+
+            // Elemen Scan KTP
+            const scanKtpModal = document.getElementById('scanKtpModal');
+            const scanKtpVideo = document.getElementById('scanKtpVideo');
+            const scanKtpPlaceholder = document.getElementById('scanKtpPlaceholder');
+            const scanKtpCanvas = document.getElementById('scanKtpCanvas');
+            const btnScanKtp = document.getElementById('btnScanKtp');
+            const closeScanKtpModalButton = document.getElementById('closeScanKtpModal');
+            const switchScanCamera = document.getElementById('switchScanCamera');
+            const switchScanCameraLabel = document.getElementById('switchScanCameraLabel');
+            const captureScanKtp = document.getElementById('captureScanKtp');
+            const scanKtpUpload = document.getElementById('scanKtpUpload');
+            const scanKtpStatus = document.getElementById('scanKtpStatus');
+            const scanKtpError = document.getElementById('scanKtpError');
 
             // ==========================================
             // 3. SISTEM TOAST MODERN (ZOOM-IN)
@@ -691,6 +779,7 @@
                 const controls = [
                     ...form.querySelectorAll('input, select, textarea, button'),
                     ...signatureModal.querySelectorAll('button'),
+                    ...scanKtpModal.querySelectorAll('button, input'),
                     cameraBox,
                     signatureBox,
                     signatureCanvas
@@ -727,13 +816,19 @@
                     if (!wasClosed) {
                         stopMediaStream();
                         cameraState = 'idle';
+                        selfieFacingMode = 'user';
+                        switchSelfieCameraLabel.textContent = 'Kamera Depan';
                         webcamVideo.classList.add('hidden');
+                        switchSelfieCamera.classList.add('hidden');
+                        selfieCameraStatus.classList.add('hidden');
                         cameraPlaceholder.classList.remove('hidden');
                         btnCameraText.textContent = 'Mulai Kamera';
                     }
                     window.clearTimeout(signatureModalCloseTimer);
                     signatureModal.classList.add('hidden');
                     signatureModal.classList.remove('signature-modal-closing');
+                    stopScanKtpCamera();
+                    scanKtpModal.classList.add('hidden');
                 } else if (wasClosed) {
                     btnSubmit.disabled = isSubmitting;
                     updateSubmitButtonState();
@@ -767,52 +862,408 @@
             }
 
             // ==========================================
-            // 4. FITUR KAMERA / FOTO DIRI
+            // 4. FITUR SCAN KTP
             // ==========================================
-            async function startCamera() {
-                if (!validateRequiredFields()) return;
-                try {
-                    mediaStream = await navigator.mediaDevices.getUserMedia({ 
-                        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, 
-                        audio: false 
-                    });
-                    webcamVideo.srcObject = mediaStream;
-                    cameraPlaceholder.classList.add('hidden');
-                    photoPreview.classList.add('hidden');
-                    photoBadge.classList.add('hidden');
-                    webcamVideo.classList.remove('hidden');
-                    cameraBox.classList.remove('border-dashed', 'border-orange-300/80');
-                    cameraBox.classList.add('border-solid', 'border-orange-500');
+            function setScanStatus(message, isError = false) {
+                scanKtpStatus.textContent = message;
+                scanKtpStatus.classList.toggle('hidden', isError || !message);
+                scanKtpError.textContent = isError ? message : '';
+                scanKtpError.classList.toggle('hidden', !isError);
+            }
 
-                    cameraState = 'streaming';
-                    btnCameraText.textContent = 'Ambil Foto Sekarang';
-                    btnCameraAction.className = 'btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center gap-2 cursor-pointer';
-                } catch (err) {
-                    cameraState = 'idle';
-                    webcamVideo.classList.add('hidden');
-                    cameraPlaceholder.classList.remove('hidden');
-                    showToast('Kamera tidak dapat diakses atau tidak tersedia. Izinkan akses kamera lalu coba kembali.', 'warning');
-                    btnCameraText.textContent = 'Mulai Kamera';
+            function stopScanKtpCamera() {
+                if (scanKtpStream) {
+                    scanKtpStream.getTracks().forEach(track => track.stop());
+                    scanKtpStream = null;
                 }
+                scanKtpVideo.srcObject = null;
+                scanKtpVideo.classList.add('hidden');
+                scanKtpPlaceholder.classList.remove('hidden');
+            }
+
+            async function startScanKtpCamera() {
+                stopScanKtpCamera();
+                setScanStatus('');
+
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    setScanStatus('Kamera tidak tersedia pada browser ini. Gunakan pilihan foto KTP sebagai alternatif.', true);
+                    return;
+                }
+
+                try {
+                    scanKtpStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: scanKtpFacingMode } },
+                        audio: false
+                    });
+                } catch (_) {
+                    try {
+                        scanKtpStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    } catch (error) {
+                        setScanStatus('Kamera yang diminta tidak tersedia atau akses ditolak. Gunakan pilihan foto KTP sebagai alternatif.', true);
+                        return;
+                    }
+                }
+
+                scanKtpVideo.srcObject = scanKtpStream;
+                await scanKtpVideo.play().catch(() => {});
+                scanKtpPlaceholder.classList.add('hidden');
+                scanKtpVideo.classList.remove('hidden');
+                setScanStatus(`Kamera ${scanKtpFacingMode === 'user' ? 'depan' : 'belakang'} aktif. Posisikan KTP di dalam bingkai.`);
+            }
+
+            function openScanKtpModal() {
+                if (workHoursClosed) return;
+                scanKtpFacingMode = 'user';
+                switchScanCameraLabel.textContent = 'Kamera Depan';
+                scanKtpModal.classList.remove('hidden');
+                setScanStatus('');
+                startScanKtpCamera();
+            }
+
+            function closeScanKtpModal() {
+                stopScanKtpCamera();
+                scanKtpModal.classList.add('hidden');
+                scanKtpUpload.value = '';
+            }
+
+            function preprocessKtpImage(source) {
+                const sourceWidth = source.naturalWidth || source.videoWidth || source.width;
+                const sourceHeight = source.naturalHeight || source.videoHeight || source.height;
+                if (!sourceWidth || !sourceHeight) throw new Error('Gambar atau kamera belum siap.');
+
+                const scale = Math.min(2.5, Math.max(1, 1800 / Math.max(sourceWidth, sourceHeight)));
+                scanKtpCanvas.width = Math.round(sourceWidth * scale);
+                scanKtpCanvas.height = Math.round(sourceHeight * scale);
+                const ctx = scanKtpCanvas.getContext('2d', { willReadFrequently: true });
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, scanKtpCanvas.width, scanKtpCanvas.height);
+                ctx.drawImage(source, 0, 0, scanKtpCanvas.width, scanKtpCanvas.height);
+
+                const imageData = ctx.getImageData(0, 0, scanKtpCanvas.width, scanKtpCanvas.height);
+                const data = imageData.data;
+                const contrast = 1.35;
+                for (let i = 0; i < data.length; i += 4) {
+                    let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                    gray = ((gray - 128) * contrast) + 128;
+                    gray = Math.max(0, Math.min(255, gray));
+                    data[i] = data[i + 1] = data[i + 2] = gray;
+                }
+                ctx.putImageData(imageData, 0, 0);
+                return scanKtpCanvas;
+            }
+
+            function extractNik(text) {
+                const exact = text.match(/\b\d{16}\b/);
+                if (exact) return exact[0];
+
+                const lines = text.split(/\n|\r/);
+                for (const line of lines) {
+                    if (/\bnik\b/i.test(line)) {
+                        const digits = line.replace(/\D/g, '');
+                        if (/^\d{16}$/.test(digits)) return digits;
+                        const match = digits.match(/\d{16}/);
+                        if (match) return match[0];
+                        if (digits.length >= 15 && digits.length <= 17) {
+                            const compact = line.replace(/[^0-9]/g, '').replace(/\D/g, '');
+                            if (compact.length >= 15) return compact.padEnd(16, '').slice(0, 16);
+                        }
+                    }
+                }
+
+                const normalizedDigits = text.replace(/[^0-9]/g, '');
+                const normalizedMatch = normalizedDigits.match(/\d{16}/);
+                return normalizedMatch ? normalizedMatch[0] : '';
+            }
+
+            function cleanNameLine(line) {
+                let name = String(line || '')
+                    .replace(/\b(NIK|TEMPAT|TGL|LAHIR|GOL|DARAH|ALAMAT|AGAMA|STATUS|PEKERJAAN|KEWARGANEGARAAN|BERLAKU|JENIS|KELAMIN)\b.*$/i, '')
+                    .replace(/^[^A-Za-zÀ-ž]*|[^A-Za-zÀ-ž .'’-]*$/g, '')
+                    .replace(/[^A-Za-zÀ-ž .'’-]/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+
+                name = name.replace(/^(nama lengkap|nama)\s*[:=-]?\s*/i, '').trim();
+                if (!/[A-Za-zÀ-ž]/.test(name)) return '';
+                if (name.length < 3 || name.length > 50) return '';
+
+                return name.toLowerCase().replace(/(^|[ '\-])([a-zà-ž])/g, (_, prefix, letter) => prefix + letter.toUpperCase());
+            }
+
+            function extractName(text) {
+                const lines = text.split(/\n|\r/).map(line => line.trim()).filter(Boolean);
+                for (let i = 0; i < lines.length; i++) {
+                    if (/^(nama lengkap|nama)\b/i.test(lines[i])) {
+                        const sameLine = lines[i].replace(/^(nama lengkap|nama)\b/i, '').replace(/^\s*[:=-]?\s*/, '').trim();
+                        const sameName = cleanNameLine(sameLine);
+                        if (sameName) return sameName;
+                        const nextName = cleanNameLine(lines[i + 1]);
+                        if (nextName) return nextName;
+                    }
+                }
+                return '';
+            }
+
+            async function runKtpOcr(source) {
+                if (scanKtpOcrRunning) return;
+                scanKtpOcrRunning = true;
+                captureScanKtp.disabled = true;
+                scanKtpUpload.disabled = true;
+
+                try {
+                    setScanStatus('Memindai teks KTP...');
+                    if (!window.Tesseract) throw new Error('Library OCR belum dimuat. Periksa koneksi internet lalu coba kembali.');
+                    const canvas = preprocessKtpImage(source);
+                    const result = await window.Tesseract.recognize(canvas, 'eng+ind', {
+                        logger: message => {
+                            if (message.status === 'recognizing text' && message.progress) {
+                                setScanStatus(`Memindai teks KTP... ${Math.round(message.progress * 100)}%`);
+                            }
+                        }
+                    });
+
+                    const text = result?.data?.text || '';
+                    const nik = extractNik(text);
+                    const name = extractName(text);
+
+                    if (nik) document.getElementById('nik').value = nik;
+                    if (name) document.getElementById('nama').value = name;
+                    updateRequiredFieldHighlight(document.getElementById('nik'));
+                    updateRequiredFieldHighlight(document.getElementById('nama'));
+                    updateSubmitButtonState();
+
+                    if (nik && name) {
+                        closeScanKtpModal();
+                        showToast('NIK dan Nama berhasil terisi dari scan KTP. Silakan periksa kembali sebelum menyimpan.', 'success');
+                    } else if (nik || name) {
+                        setScanStatus('Sebagian data berhasil terbaca. Periksa hasilnya atau ambil ulang foto dengan pencahayaan lebih baik.', false);
+                        if (nik) document.getElementById('nik').value = nik;
+                        if (name) document.getElementById('nama').value = name;
+                    } else {
+                        setScanStatus('NIK atau Nama tidak terbaca dengan jelas. Ambil ulang foto KTP dengan pencahayaan baik dan kartu sejajar dalam bingkai.', true);
+                    }
+                } catch (error) {
+                    setScanStatus(error.message || 'Gagal membaca foto KTP. Ambil ulang foto atau pilih gambar yang lebih jelas.', true);
+                } finally {
+                    scanKtpOcrRunning = false;
+                    captureScanKtp.disabled = false;
+                    scanKtpUpload.disabled = false;
+                }
+            }
+
+            btnScanKtp.addEventListener('click', openScanKtpModal);
+            closeScanKtpModalButton.addEventListener('click', closeScanKtpModal);
+            switchScanCamera.addEventListener('click', () => {
+                scanKtpFacingMode = scanKtpFacingMode === 'user' ? 'environment' : 'user';
+                switchScanCameraLabel.textContent = scanKtpFacingMode === 'user' ? 'Kamera Depan' : 'Kamera Belakang';
+                startScanKtpCamera();
+            });
+            captureScanKtp.addEventListener('click', () => {
+                if (!scanKtpStream || scanKtpVideo.readyState < 2) {
+                    setScanStatus('Kamera belum siap. Tunggu beberapa saat atau pilih foto KTP.', true);
+                    return;
+                }
+                runKtpOcr(scanKtpVideo);
+            });
+            scanKtpUpload.addEventListener('change', async event => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                stopScanKtpCamera();
+                const url = URL.createObjectURL(file);
+                const image = new Image();
+                image.onload = () => {
+                    URL.revokeObjectURL(url);
+                    runKtpOcr(image);
+                };
+                image.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    setScanStatus('Format gambar tidak dapat dibaca. Pilih file JPG, PNG, atau WEBP yang lebih jelas.', true);
+                };
+                image.src = url;
+            });
+            scanKtpModal.addEventListener('click', event => {
+                if (event.target === scanKtpModal) closeScanKtpModal();
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !scanKtpModal.classList.contains('hidden')) closeScanKtpModal();
+            });
+
+            // ==========================================
+            // 5. FITUR KAMERA / FOTO DIRI
+            // ==========================================
+            async function startCamera(resetToFront = false) {
+                if (!validateRequiredFields()) return;
+                if (resetToFront) {
+                    selfieFacingMode = 'user';
+                    switchSelfieCameraLabel.textContent = 'Kamera Depan';
+                }
+                stopMediaStream();
+                selfieCameraStatus.classList.add('hidden');
+
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    cameraState = 'idle';
+                    selfieCameraStatus.textContent = 'Kamera tidak tersedia pada browser ini.';
+                    selfieCameraStatus.classList.remove('hidden');
+                    showToast('Kamera tidak dapat diakses atau tidak tersedia pada browser ini.', 'warning');
+                    return;
+                }
+
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: selfieFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+                        audio: false
+                    });
+                } catch (_) {
+                    try {
+                        mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    } catch (err) {
+                        cameraState = 'idle';
+                        webcamVideo.classList.add('hidden');
+                        cameraPlaceholder.classList.remove('hidden');
+                        switchSelfieCamera.classList.add('hidden');
+                        selfieCameraStatus.textContent = 'Kamera tidak dapat diakses. Izinkan akses kamera atau gunakan perangkat lain.';
+                        selfieCameraStatus.classList.remove('hidden');
+                        showToast('Kamera yang diminta tidak tersedia atau akses ditolak. Izinkan akses kamera lalu coba kembali.', 'warning');
+                        btnCameraText.textContent = 'Mulai Kamera';
+                        return;
+                    }
+                }
+
+                webcamVideo.srcObject = mediaStream;
+                await webcamVideo.play().catch(() => {});
+                webcamVideo.classList.toggle('scale-x-[-1]', selfieFacingMode === 'user');
+                webcamVideo.classList.toggle('scale-x-0', false);
+                cameraPlaceholder.classList.add('hidden');
+                photoPreview.classList.add('hidden');
+                photoBadge.classList.add('hidden');
+                webcamVideo.classList.remove('hidden');
+                switchSelfieCamera.classList.remove('hidden');
+                switchSelfieCameraLabel.textContent = selfieFacingMode === 'user' ? 'Kamera Depan' : 'Kamera Belakang';
+                selfieCameraStatus.textContent = `Kamera ${selfieFacingMode === 'user' ? 'depan' : 'belakang'} aktif. Menyiapkan deteksi wajah...`;
+                selfieCameraStatus.classList.remove('hidden');
+                loadFaceApiFallback()
+                    .then(() => {
+                        if (cameraState === 'streaming') selfieCameraStatus.textContent = `Kamera ${selfieFacingMode === 'user' ? 'depan' : 'belakang'} aktif. Deteksi wajah siap.`;
+                    })
+                    .catch(() => {
+                        if (cameraState === 'streaming') selfieCameraStatus.textContent = `Kamera ${selfieFacingMode === 'user' ? 'depan' : 'belakang'} aktif. Menggunakan pemeriksaan kualitas foto.`;
+                    });
+                cameraBox.classList.remove('border-dashed', 'border-orange-300/80');
+                cameraBox.classList.add('border-solid', 'border-orange-500');
+
+                cameraState = 'streaming';
+                btnCameraText.textContent = 'Ambil Foto Sekarang';
+                btnCameraAction.className = 'btn-zoom mt-4 w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-500/25 flex items-center justify-center gap-2 cursor-pointer';
+            }
+
+            function loadFaceApiScript(source) {
+                return new Promise((resolve, reject) => {
+                    const existingScript = document.querySelector(`script[data-face-api-source="${source}"]`);
+                    if (existingScript) {
+                        if (window.faceapi) resolve(window.faceapi);
+                        else {
+                            existingScript.addEventListener('load', () => resolve(window.faceapi), { once: true });
+                            existingScript.addEventListener('error', () => reject(new Error('CDN deteksi wajah gagal.')), { once: true });
+                        }
+                        return;
+                    }
+
+                    const script = document.createElement('script');
+                    script.async = true;
+                    script.src = source;
+                    script.dataset.faceApiSource = source;
+                    const timeoutId = window.setTimeout(() => reject(new Error('Waktu muat deteksi wajah habis.')), 8000);
+                    script.onload = () => {
+                        window.clearTimeout(timeoutId);
+                        resolve(window.faceapi);
+                    };
+                    script.onerror = () => {
+                        window.clearTimeout(timeoutId);
+                        reject(new Error('CDN deteksi wajah gagal.'));
+                    };
+                    document.head.appendChild(script);
+                });
             }
 
             async function loadFaceApiFallback() {
                 if (window.faceapi) return window.faceapi;
+
                 if (!faceApiLoadingPromise) {
-                    faceApiLoadingPromise = new Promise((resolve, reject) => {
-                        const script = document.createElement('script');
-                        script.src = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js';
-                        script.onload = resolve;
-                        script.onerror = () => reject(new Error('Model deteksi wajah tidak dapat dimuat.'));
-                        document.head.appendChild(script);
-                    }).then(async () => {
-                        await window.faceapi.nets.tinyFaceDetector.loadFromUri(
-                            'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'
-                        );
-                        return window.faceapi;
+                    faceApiLoadingPromise = (async () => {
+                        const scriptSources = [
+                            'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js',
+                            'https://unpkg.com/@vladmandic/face-api/dist/face-api.js'
+                        ];
+                        let faceApi = null;
+
+                        for (const source of scriptSources) {
+                            try {
+                                faceApi = await loadFaceApiScript(source);
+                                if (faceApi) break;
+                            } catch (_) { }
+                        }
+                        if (!faceApi) throw new Error('Model deteksi wajah tidak dapat dimuat dari CDN.');
+
+                        // Model TinyFaceDetector lokal harus berisi:
+                        // /models/face-api/tiny_face_detector_model-weights_manifest.json
+                        // /models/face-api/tiny_face_detector_model-shard1.bin
+                        // Tambahkan shard .bin lain bila manifest menunjuk ke lebih dari satu shard.
+                        const modelSources = [
+                            '/models/face-api',
+                            'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model',
+                            'https://unpkg.com/@vladmandic/face-api/model'
+                        ];
+                        let modelLoaded = false;
+                        for (const modelSource of modelSources) {
+                            try {
+                                await Promise.race([
+                                    faceApi.nets.tinyFaceDetector.loadFromUri(modelSource),
+                                    new Promise((_, reject) => window.setTimeout(() => reject(new Error('Waktu muat model habis.')), 12000))
+                                ]);
+                                modelLoaded = true;
+                                break;
+                            } catch (_) { }
+                        }
+                        if (!modelLoaded) throw new Error('Model deteksi wajah tidak dapat dimuat.');
+                        return faceApi;
+                    })().catch(error => {
+                        faceApiLoadingPromise = null;
+                        throw error;
                     });
                 }
                 return faceApiLoadingPromise;
+            }
+
+            function basicImageQualityCheck(tempCanvas) {
+                if (!tempCanvas || tempCanvas.width < 160 || tempCanvas.height < 120) {
+                    return { ok: false, reason: 'Ukuran frame kamera terlalu kecil. Ambil ulang foto.' };
+                }
+
+                const ctx = tempCanvas.getContext('2d', { willReadFrequently: true });
+                const imageData = ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height).data;
+                const sampleStep = Math.max(4, Math.floor(imageData.length / 40000 / 4) * 4);
+                let count = 0;
+                let sum = 0;
+                let squaredSum = 0;
+
+                for (let i = 0; i < imageData.length; i += sampleStep) {
+                    const alpha = imageData[i + 3];
+                    if (alpha < 16) continue;
+                    const luma = 0.299 * imageData[i] + 0.587 * imageData[i + 1] + 0.114 * imageData[i + 2];
+                    sum += luma;
+                    squaredSum += luma * luma;
+                    count++;
+                }
+
+                if (count < 100) return { ok: false, reason: 'Frame kamera kosong. Pastikan kamera aktif lalu ambil ulang.' };
+                const mean = sum / count;
+                const variance = Math.max(0, (squaredSum / count) - (mean * mean));
+                const deviation = Math.sqrt(variance);
+
+                if (mean < 24) return { ok: false, reason: 'Foto terlalu gelap. Aktifkan pencahayaan lalu ambil ulang.' };
+                if (mean > 238) return { ok: false, reason: 'Foto terlalu terang atau kosong. Sesuaikan pencahayaan lalu ambil ulang.' };
+                if (deviation < 8) return { ok: false, reason: 'Foto tampak kosong atau satu warna. Pastikan wajah terlihat lalu ambil ulang.' };
+                return { ok: true, reason: '' };
             }
 
             async function hasDetectedFace(tempCanvas) {
@@ -821,17 +1272,19 @@
                         const detector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
                         const faces = await detector.detect(tempCanvas);
                         if (faces.length > 0) return true;
-                    } catch (_) {
-                        // Gunakan model fallback bila FaceDetector API gagal.
-                    }
+                        return false;
+                    } catch (_) { }
                 }
 
                 try {
                     const faceApi = await loadFaceApiFallback();
-                    const faces = await faceApi.detectAllFaces(
-                        tempCanvas,
-                        new faceApi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
-                    );
+                    const faces = await Promise.race([
+                        faceApi.detectAllFaces(
+                            tempCanvas,
+                            new faceApi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
+                        ),
+                        new Promise((_, reject) => window.setTimeout(() => reject(new Error('Deteksi wajah timeout.')), 10000))
+                    ]);
                     return faces.length > 0;
                 } catch (_) {
                     return null;
@@ -847,21 +1300,37 @@
                 tempCanvas.height = webcamVideo.videoHeight || 480;
                 const tempCtx = tempCanvas.getContext('2d');
 
-                tempCtx.translate(tempCanvas.width, 0);
-                tempCtx.scale(-1, 1);
+                if (selfieFacingMode === 'user') {
+                    tempCtx.translate(tempCanvas.width, 0);
+                    tempCtx.scale(-1, 1);
+                }
                 tempCtx.drawImage(webcamVideo, 0, 0, tempCanvas.width, tempCanvas.height);
 
+                selfieCameraStatus.textContent = 'Menyiapkan deteksi wajah...';
+                selfieCameraStatus.classList.remove('hidden');
                 const faceResult = await hasDetectedFace(tempCanvas);
                 btnCameraAction.disabled = false;
 
-                if (faceResult !== true) {
-                    if (faceResult === null) {
-                        showToast('Pemeriksaan wajah belum tersedia. Aktifkan koneksi internet agar model wajah dapat dimuat lalu ambil ulang.', 'warning');
-                    } else {
-                        showToast('Wajah tidak terdeteksi pada foto. Pastikan wajah terlihat jelas di kamera lalu ambil ulang.', 'warning');
-                    }
+                if (faceResult === false) {
+                    selfieCameraStatus.textContent = 'Wajah tidak terdeteksi. Pastikan wajah terlihat jelas lalu ambil ulang.';
+                    selfieCameraStatus.classList.remove('hidden');
+                    showToast('Wajah tidak terdeteksi pada foto. Pastikan wajah terlihat jelas di kamera lalu ambil ulang.', 'warning');
                     btnCameraText.textContent = 'Ambil Foto Sekarang';
                     return;
+                }
+
+                if (faceResult === null) {
+                    const quality = basicImageQualityCheck(tempCanvas);
+                    if (!quality.ok) {
+                        selfieCameraStatus.textContent = quality.reason;
+                        selfieCameraStatus.classList.remove('hidden');
+                        showToast(quality.reason, 'warning');
+                        btnCameraText.textContent = 'Ambil Foto Sekarang';
+                        return;
+                    }
+                    selfieCameraStatus.textContent = 'Pemeriksaan dasar foto berhasil. Melanjutkan penyimpanan foto.';
+                } else {
+                    selfieCameraStatus.textContent = 'Wajah terdeteksi. Foto akan disimpan.';
                 }
 
                 capturedPhotoData = tempCanvas.toDataURL('image/jpeg', 0.85);
@@ -870,6 +1339,8 @@
             }
 
             function applyCapturedPhotoUI() {
+                switchSelfieCamera.classList.add('hidden');
+                selfieCameraStatus.classList.add('hidden');
                 cameraPlaceholder.classList.add('hidden');
                 webcamVideo.classList.add('hidden');
                 photoPreview.src = capturedPhotoData;
@@ -898,11 +1369,20 @@
                 if (workHoursClosed) return;
                 if (!validateRequiredFields()) return;
                 if (cameraState === 'idle' || cameraState === 'captured') {
-                    startCamera();
+                    startCamera(true);
                 } else if (cameraState === 'streaming') {
                     capturePhoto();
                 }
             }
+
+            switchSelfieCamera.addEventListener('click', event => {
+                event.stopPropagation();
+                if (workHoursClosed) return;
+                selfieFacingMode = selfieFacingMode === 'user' ? 'environment' : 'user';
+                switchSelfieCameraLabel.textContent = selfieFacingMode === 'user' ? 'Kamera Depan' : 'Kamera Belakang';
+                startCamera();
+            });
+            switchSelfieCamera.addEventListener('keydown', event => event.stopPropagation());
 
             btnCameraAction.addEventListener('click', handleCameraTrigger);
             cameraBox.addEventListener('click', handleCameraTrigger);
@@ -1440,8 +1920,14 @@
             function resetEntireForm() {
                 form.reset();
                 stopMediaStream();
+                stopScanKtpCamera();
+                scanKtpModal.classList.add('hidden');
                 capturedPhotoData = null;
                 cameraState = 'idle';
+                selfieFacingMode = 'user';
+                switchSelfieCameraLabel.textContent = 'Kamera Depan';
+                switchSelfieCamera.classList.add('hidden');
+                selfieCameraStatus.classList.add('hidden');
                 photoPreview.classList.add('hidden');
                 photoBadge.classList.add('hidden');
                 webcamVideo.classList.add('hidden');
@@ -1535,6 +2021,9 @@
             }
 
             loadPublicSettings();
+            loadFaceApiFallback().catch(() => {
+                // Fallback kualitas canvas otomatis dipakai saat tombol Ambil Foto ditekan.
+            });
             window.setInterval(refreshWorkHoursStatus, 60_000);
         });
     </script>
