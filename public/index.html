@@ -1004,7 +1004,7 @@
                 return '';
             }
 
-            async function runKtpOcr(source) {
+            async function runKtpOcr(source, backgroundMode = false) {
                 if (scanKtpOcrRunning) return;
                 scanKtpOcrRunning = true;
                 captureScanKtp.disabled = true;
@@ -1033,17 +1033,25 @@
                     updateSubmitButtonState();
 
                     if (nik && name) {
-                        closeScanKtpModal();
+                        if (!backgroundMode) closeScanKtpModal();
                         showToast('NIK dan Nama berhasil terisi dari scan KTP. Silakan periksa kembali sebelum menyimpan.', 'success');
                     } else if (nik || name) {
-                        setScanStatus('Sebagian data berhasil terbaca. Periksa hasilnya atau ambil ulang foto dengan pencahayaan lebih baik.', false);
-                        if (nik) document.getElementById('nik').value = nik;
-                        if (name) document.getElementById('nama').value = name;
+                        if (backgroundMode) {
+                            showToast('Sebagian data berhasil terbaca. Periksa NIK/Nama atau jepret ulang KTP dengan pencahayaan lebih baik.', 'warning');
+                        } else {
+                            setScanStatus('Sebagian data berhasil terbaca. Periksa hasilnya atau ambil ulang foto dengan pencahayaan lebih baik.', false);
+                        }
+                    } else if (backgroundMode) {
+                        showToast('NIK atau Nama belum terbaca jelas. Silakan jepret ulang KTP atau isi data secara manual.', 'warning');
                     } else {
                         setScanStatus('NIK atau Nama tidak terbaca dengan jelas. Ambil ulang foto KTP dengan pencahayaan baik dan kartu sejajar dalam bingkai.', true);
                     }
                 } catch (error) {
-                    setScanStatus(error.message || 'Gagal membaca foto KTP. Ambil ulang foto atau pilih gambar yang lebih jelas.', true);
+                    if (backgroundMode) {
+                        showToast(error.message || 'Gagal memindai KTP. Silakan jepret ulang atau isi data secara manual.', 'warning');
+                    } else {
+                        setScanStatus(error.message || 'Gagal membaca foto KTP. Ambil ulang foto atau pilih gambar yang lebih jelas.', true);
+                    }
                 } finally {
                     scanKtpOcrRunning = false;
                     captureScanKtp.disabled = false;
@@ -1063,7 +1071,35 @@
                     setScanStatus('Kamera belum siap. Tunggu beberapa saat atau pilih foto KTP.', true);
                     return;
                 }
-                runKtpOcr(scanKtpVideo);
+
+                const snapshot = document.createElement('canvas');
+                const videoWidth = scanKtpVideo.videoWidth || 640;
+                const videoHeight = scanKtpVideo.videoHeight || 480;
+                const containerRect = scanKtpVideo.getBoundingClientRect();
+                const coverScale = Math.max(containerRect.width / videoWidth, containerRect.height / videoHeight);
+                const renderedWidth = videoWidth * coverScale;
+                const renderedHeight = videoHeight * coverScale;
+                const offsetX = (containerRect.width - renderedWidth) / 2;
+                const offsetY = (containerRect.height - renderedHeight) / 2;
+
+                const frameLeft = containerRect.width * 0.10;
+                const frameTop = containerRect.height * 0.10;
+                const frameWidth = containerRect.width * 0.80;
+                const frameHeight = containerRect.height * 0.80;
+                const sx = Math.max(0, (frameLeft - offsetX) / coverScale);
+                const sy = Math.max(0, (frameTop - offsetY) / coverScale);
+                const sw = Math.min(videoWidth - sx, frameWidth / coverScale);
+                const sh = Math.min(videoHeight - sy, frameHeight / coverScale);
+
+                snapshot.width = Math.max(320, Math.round(sw));
+                snapshot.height = Math.max(180, Math.round(sh));
+                const snapshotCtx = snapshot.getContext('2d', { willReadFrequently: true });
+                snapshotCtx.drawImage(scanKtpVideo, sx, sy, sw, sh, 0, 0, snapshot.width, snapshot.height);
+
+                stopScanKtpCamera();
+                closeScanKtpModal();
+                showToast('Memindai NIK & Nama dari hasil jepretan...', 'warning');
+                void runKtpOcr(snapshot, true);
             });
             scanKtpUpload.addEventListener('change', async event => {
                 const file = event.target.files?.[0];
