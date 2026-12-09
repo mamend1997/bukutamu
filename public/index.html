@@ -420,10 +420,10 @@
                             BAGIAN YANG DITUJU <span class="text-orange-600">*</span>
                         </label>
                         <div class="relative group">
-                            <input type="text" id="bagian" name="bagian" list="departmentOptions" autocomplete="off" required
-                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
-                                placeholder="Cari nama pejabat atau bagian">
-                            <datalist id="departmentOptions"></datalist>
+                            <select id="bagian" name="bagian" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200">
+                                <option value="">Pilih bagian yang dituju</option>
+                            </select>
                             <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
                                 <i data-lucide="briefcase" class="w-4 h-4"></i>
                             </span>
@@ -436,10 +436,10 @@
                             KEPERLUAN <span class="text-orange-600">*</span>
                         </label>
                         <div class="relative group">
-                            <input type="text" id="keperluan" name="keperluan" list="purposeOptions" autocomplete="off" required
-                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200"
-                                placeholder="Tujuan kunjungan Anda">
-                            <datalist id="purposeOptions"></datalist>
+                            <select id="keperluan" name="keperluan" required
+                                class="w-full h-11 pl-4 pr-10 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl shadow-2xs focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 transition-all duration-200">
+                                <option value="">Pilih keperluan kunjungan</option>
+                            </select>
                             <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-orange-500 transition-colors">
                                 <i data-lucide="clipboard-list" class="w-4 h-4"></i>
                             </span>
@@ -589,7 +589,7 @@
 
             <div class="p-4 sm:p-5">
                 <div class="relative aspect-[16/10] sm:aspect-[16/9] max-h-[360px] rounded-xl border-2 border-orange-300 bg-slate-950 overflow-hidden">
-                    <video id="scanKtpVideo" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+                    <video id="scanKtpVideo" autoplay playsinline muted class="hidden w-full h-full object-cover scale-x-100"></video>
                     <div id="scanKtpPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
                         <i data-lucide="credit-card" class="w-10 h-10 mb-2"></i>
                         <span class="text-xs font-semibold">Kamera belum dimulai</span>
@@ -847,10 +847,54 @@
                 return !invalid;
             }
 
+            function getDropdownValues(selectId) {
+                const select = document.getElementById(selectId);
+                return Array.from(select?.options || [])
+                    .map(option => option.value)
+                    .filter(value => value !== '');
+            }
+
+            function validateDropdownSelection(selectId, message) {
+                const select = document.getElementById(selectId);
+                if (!select) return true;
+                const values = getDropdownValues(selectId);
+                const isValid = select.value !== '' && values.includes(select.value);
+                if (!isValid && select.value !== '') {
+                    select.value = '';
+                    updateRequiredFieldHighlight(select);
+                    showToast(message, 'warning');
+                }
+                return isValid;
+            }
+
+            function installDropdownValidation(selectId, message) {
+                const select = document.getElementById(selectId);
+                if (!select || select.dataset.strictValidation === 'true') return;
+                select.dataset.strictValidation = 'true';
+                select.addEventListener('change', () => {
+                    validateDropdownSelection(selectId, message);
+                    updateRequiredFieldHighlight(select);
+                    updateSubmitButtonState();
+                });
+                select.addEventListener('blur', () => {
+                    validateDropdownSelection(selectId, message);
+                });
+            }
+
             function validateRequiredFields() {
                 let firstInvalid = null;
                 for (const input of requiredInputs) {
                     if (!updateRequiredFieldHighlight(input) && !firstInvalid) firstInvalid = input;
+                }
+
+                if (!firstInvalid) {
+                    const bagianValid = validateDropdownSelection('bagian', 'Bagian yang dituju harus dipilih dari daftar yang tersedia.');
+                    if (!bagianValid) {
+                        firstInvalid = document.getElementById('bagian');
+                    } else {
+                        const keperluanValid = validateDropdownSelection('keperluan', 'Keperluan harus dipilih dari daftar yang tersedia.');
+                        if (!keperluanValid) firstInvalid = document.getElementById('keperluan');
+                    }
                 }
 
                 if (!firstInvalid) return true;
@@ -1832,6 +1876,21 @@
                     return;
                 }
 
+                const bagianInput = document.getElementById('bagian');
+                const keperluanInput = document.getElementById('keperluan');
+                if (!validateDropdownSelection('bagian', 'Bagian yang dituju harus dipilih dari daftar yang tersedia.') || bagianInput.value === '') {
+                    bagianInput.value = '';
+                    updateRequiredFieldHighlight(bagianInput);
+                    showServerErrorModal('Bagian yang dituju harus dipilih dari daftar yang tersedia.');
+                    return;
+                }
+                if (!validateDropdownSelection('keperluan', 'Keperluan harus dipilih dari daftar yang tersedia.') || keperluanInput.value === '') {
+                    keperluanInput.value = '';
+                    updateRequiredFieldHighlight(keperluanInput);
+                    showServerErrorModal('Keperluan harus dipilih dari daftar yang tersedia.');
+                    return;
+                }
+
                 const phoneValue = document.getElementById('telepon').value.replace(/\D/g, '');
                 if (!/^\d{8,15}$/.test(phoneValue)) {
                     showServerErrorModal('Nomor HP harus terdiri dari 8 sampai 15 digit angka.');
@@ -2027,17 +2086,19 @@
                         defaultSchoolLogo.classList.remove('hidden');
                     }
 
-                    const departmentOptions = document.getElementById('departmentOptions');
+                    const departmentSelect = document.getElementById('bagian');
                     for (const department of departmentData.departments || []) {
                         const label = department.nama_pejabat
                             ? `${department.nama_pejabat} - ${department.nama_bagian}`
                             : department.nama_bagian;
-                        departmentOptions.append(new Option(label, label));
+                        departmentSelect.append(new Option(label, label));
                     }
-                    const purposeOptions = document.getElementById('purposeOptions');
+                    const purposeSelect = document.getElementById('keperluan');
                     for (const purpose of purposeData.purposes || []) {
-                        purposeOptions.append(new Option(purpose.nama_keperluan, purpose.nama_keperluan));
+                        purposeSelect.append(new Option(purpose.nama_keperluan, purpose.nama_keperluan));
                     }
+                    installDropdownValidation('bagian', 'Bagian yang dituju harus dipilih dari daftar yang tersedia.');
+                    installDropdownValidation('keperluan', 'Keperluan harus dipilih dari daftar yang tersedia.');
                     const cityOptions = document.getElementById('cityOptions');
                     for (const city of cities) {
                         cityOptions.append(new Option(city, city));

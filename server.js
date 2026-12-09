@@ -1101,6 +1101,24 @@ app.post('/api/public/guests', (req, res) => {
     return res.status(400).json({ error: 'NIK harus tepat 16 digit angka.' });
   }
 
+  const bagianInput = guest.bagian_tujuan.trim();
+  const validDepartments = db.prepare(
+    'SELECT nama_bagian, nama_pejabat FROM departments WHERE is_active = 1'
+  ).all().map((department) => department.nama_pejabat
+    ? `${department.nama_pejabat} - ${department.nama_bagian}`
+    : department.nama_bagian);
+  if (!validDepartments.includes(bagianInput)) {
+    return res.status(400).json({ error: 'Bagian yang dituju harus dipilih dari daftar yang tersedia.' });
+  }
+
+  const keperluanInput = guest.keperluan.trim();
+  const validPurposes = db.prepare(
+    'SELECT nama_keperluan FROM purposes WHERE is_active = 1'
+  ).all().map((purpose) => purpose.nama_keperluan);
+  if (!validPurposes.includes(keperluanInput)) {
+    return res.status(400).json({ error: 'Keperluan harus dipilih dari daftar yang tersedia.' });
+  }
+
   const phoneDigits = guest.no_hp.replace(/\D/g, '');
   if (!/^\d{8,15}$/.test(phoneDigits)) {
     return res.status(400).json({ error: 'Nomor HP harus terdiri dari 8 sampai 15 digit angka.' });
@@ -1117,12 +1135,6 @@ app.post('/api/public/guests', (req, res) => {
     return res.status(400).json({ error: 'Ukuran foto tidak wajar. Gunakan hasil jepretan kamera yang jelas.' });
   }
 
-  const insertPurposeIfMissing = db.prepare(`
-    INSERT OR IGNORE INTO purposes (nama_keperluan)
-    SELECT @purpose WHERE NOT EXISTS (
-      SELECT 1 FROM purposes WHERE nama_keperluan = @purpose COLLATE NOCASE
-    )
-  `);
   const insertGuest = db.prepare(`
     INSERT INTO guests (
       nik, nama_lengkap, no_hp, email, instansi, kota_instansi,
@@ -1162,7 +1174,6 @@ app.post('/api/public/guests', (req, res) => {
       throw duplicateError;
     }
 
-    insertPurposeIfMissing.run({ purpose: guestData.keperluan });
     return insertGuest.run(guestData);
   });
   try {
